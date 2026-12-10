@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/syncthing/syncthing/internal/db"
+	"github.com/syncthing/syncthing/lib/dailystats"
 	"github.com/syncthing/syncthing/lib/model"
 	"github.com/syncthing/syncthing/lib/protocol"
 	"github.com/syncthing/syncthing/lib/stats"
@@ -174,6 +175,11 @@ type Model struct {
 	deviceStatisticsReturnsOnCall map[int]struct {
 		result1 map[protocol.DeviceID]stats.DeviceStatistics
 		result2 error
+	}
+	DailyStatsStub    func() dailystats.Reader
+	dailyStatsMutex   sync.RWMutex
+	dailyStatsReturns struct {
+		result1 dailystats.Reader
 	}
 	DismissPendingDeviceStub        func(protocol.DeviceID) error
 	dismissPendingDeviceMutex       sync.RWMutex

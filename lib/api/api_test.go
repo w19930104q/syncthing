@@ -279,6 +279,16 @@ func TestAPIServiceRequests(t *testing.T) {
 			Type:   "application/json",
 			Prefix: "null",
 		},
+		{
+			URL:    "/rest/stats/daily",
+			Code:   200,
+			Type:   "application/json",
+			Prefix: "{",
+		},
+		{
+			URL:  "/rest/stats/daily?start=not-a-date",
+			Code: 400,
+		},
 
 		// /rest/svc
 		{

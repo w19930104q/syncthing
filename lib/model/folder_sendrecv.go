@@ -1696,6 +1696,7 @@ loop:
 			state.fail(fmt.Errorf("save: %w", err))
 		} else {
 			state.pullDone(state.block)
+			state.recordPullSource(selected.ID, int64(state.block.Size))
 		}
 		break
 	}
@@ -1782,6 +1783,13 @@ func (f *sendReceiveFolder) finisherRoutine(ctx context.Context, in <-chan *shar
 				blockStats["copyOrigin"] += state.copyOrigin * minBlocksPerBlock
 				blockStats["copyElsewhere"] += (state.copyTotal - state.copyOrigin) * minBlocksPerBlock
 				blockStatsMut.Unlock()
+
+				// Record the completed synchronization in the daily
+				// per-folder/per-device statistics. This runs exactly once
+				// per successfully finished file, after the file has been
+				// applied; pause/resume and restart only cause retries of
+				// unfinished work and never re-emit a finished completion.
+				f.model.recordSyncedFile(state)
 			}
 
 			if f.Type != config.FolderTypeReceiveEncrypted {

@@ -51,7 +51,11 @@ type sharedPullerState struct {
 	closed           bool            // True if the file has been finalClosed.
 	available        []int           // Indexes of the blocks that are available in the temporary file
 	availableUpdated time.Time       // Time when list of available blocks was last updated
-	mut              sync.RWMutex    // Protects the above
+	// pullSources counts network-fetched block bytes per peer device that
+	// supplied blocks for this file. It is used to attribute the completed
+	// file to a device in the daily statistics. Guarded by mut.
+	pullSources map[protocol.DeviceID]int64
+	mut         sync.RWMutex // Protects the above
 }
 
 func newSharedPullerState(file protocol.FileInfo, fs fs.Filesystem, folderID, tempName string, blocks []protocol.BlockInfo, reused []int, ignorePerms, hasCurFile bool, curFile protocol.FileInfo, sparse bool, fsync bool) *sharedPullerState {
@@ -80,7 +84,36 @@ func newSharedPullerState(file protocol.FileInfo, fs fs.Filesystem, folderID, te
 		sparse:           sparse,
 		fsync:            fsync,
 		created:          time.Now(),
+		pullSources:      make(map[protocol.DeviceID]int64),
 	}
+}
+
+// recordPullSource accounts for block bytes successfully fetched from the
+// given peer for this file.
+func (s *sharedPullerState) recordPullSource(device protocol.DeviceID, blockBytes int64) {
+	s.mut.Lock()
+	defer s.mut.Unlock()
+	if s.pullSources == nil {
+		s.pullSources = make(map[protocol.DeviceID]int64)
+	}
+	s.pullSources[device] += blockBytes
+}
+
+// primaryPullSource returns the peer that supplied the most network block
+// bytes for this file, or the zero DeviceID if no blocks were fetched from
+// the network (for example when all blocks were reused or copied locally).
+func (s *sharedPullerState) primaryPullSource() protocol.DeviceID {
+	s.mut.RLock()
+	defer s.mut.RUnlock()
+	var best protocol.DeviceID
+	var bestBytes int64
+	for device, n := range s.pullSources {
+		if n > bestBytes {
+			best = device
+			bestBytes = n
+		}
+	}
+	return best
 }
 
 // A momentary state representing the progress of the puller

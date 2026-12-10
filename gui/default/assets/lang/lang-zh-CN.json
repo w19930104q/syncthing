@@ -567,5 +567,19 @@
     "unknown device": "未知设备",
     "{%device%} wants to share folder \"{%folder%}\".": "{{device}} 想要共享文件夹“{{folder}}”。",
     "{%device%} wants to share folder \"{%folderlabel%}\" ({%folder%}).": "{{device}} 想要共享文件夹“{{folderlabel}}”（{{folder}}）。",
-    "{%reintroducer%} might reintroduce this device.": "{{reintroducer}} 可能会重新引入此设备。"
+    "{%reintroducer%} might reintroduce this device.": "{{reintroducer}} 可能会重新引入此设备。",
+    "Daily Sync Statistics": "每日同步统计",
+    "Last 90 Days": "最近 90 天",
+    "Bytes": "字节",
+    "Files": "文件",
+    "All Folders": "所有文件夹",
+    "All Devices": "所有设备",
+    "Refresh": "刷新",
+    "Synced Files": "已同步文件数",
+    "Synced Bytes": "已同步字节数",
+    "Days Covered": "统计天数",
+    "Folder/Device Buckets": "文件夹/设备分组数",
+    "Loading daily statistics...": "正在加载每日统计...",
+    "Failed to load daily statistics": "加载每日统计失败",
+    "No synchronization was recorded in the selected period. Statistics are collected as files finish syncing and are kept for the configured retention period.": "所选时间段内没有同步记录。统计在文件完成同步时采集，并按配置的保留期限定期清理。"
 }

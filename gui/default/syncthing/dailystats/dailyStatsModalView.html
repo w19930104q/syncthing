@@ -1,0 +1,101 @@
+<modal id="dailyStats" status="default" icon="fas fa-chart-line" heading="{{'Daily Sync Statistics' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body" ng-controller="DailyStatsController">
+    <div class="row ds-toolbar">
+      <div class="col-sm-7">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Range">
+          <button type="button" class="btn btn-default" ng-class="{'btn-primary': ds.rangeDays === 7}" ng-click="ds.setRange(7)">{{'Last 7 Days' | translate}}</button>
+          <button type="button" class="btn btn-default" ng-class="{'btn-primary': ds.rangeDays === 30}" ng-click="ds.setRange(30)">{{'Last 30 Days' | translate}}</button>
+          <button type="button" class="btn btn-default" ng-class="{'btn-primary': ds.rangeDays === 90}" ng-click="ds.setRange(90)">{{'Last 90 Days' | translate}}</button>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Metric" style="margin-left: 8px;">
+          <button type="button" class="btn btn-default" ng-class="{'btn-primary': ds.metric === 'bytes'}" ng-click="ds.metric = 'bytes'">{{'Bytes' | translate}}</button>
+          <button type="button" class="btn btn-default" ng-class="{'btn-primary': ds.metric === 'files'}" ng-click="ds.metric = 'files'">{{'Files' | translate}}</button>
+        </div>
+      </div>
+      <div class="col-sm-5 text-right">
+        <select class="form-control input-sm ds-select" ng-model="ds.folder" ng-change="ds.load()" aria-label="Folder">
+          <option value="">{{'All Folders' | translate}}</option>
+          <option ng-repeat="folder in config.folders track by folder.id" value="{{folder.id}}">{{folder.label || folder.id}}</option>
+        </select>
+        <select class="form-control input-sm ds-select" ng-model="ds.device" ng-change="ds.load()" aria-label="Device">
+          <option value="">{{'All Devices' | translate}}</option>
+          <option ng-repeat="device in config.devices track by device.deviceID" value="{{device.deviceID}}">{{device.name || device.deviceID.substring(0, 7)}}</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-default" ng-click="ds.load()" title="{{'Refresh' | translate}}">
+          <span class="fa fa-refresh" ng-class="{'fa-spin': ds.loading}"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="row ds-cards" ng-if="ds.data">
+      <div class="col-xs-6 col-sm-3">
+        <div class="ds-card">
+          <div class="ds-card-value">{{ds.data.totals.files | localeNumber}}</div>
+          <div class="ds-card-label" translate>Synced Files</div>
+        </div>
+      </div>
+      <div class="col-xs-6 col-sm-3">
+        <div class="ds-card">
+          <div class="ds-card-value">{{ds.data.totals.bytes | binary}}</div>
+          <div class="ds-card-label" translate>Synced Bytes</div>
+        </div>
+      </div>
+      <div class="col-xs-6 col-sm-3">
+        <div class="ds-card">
+          <div class="ds-card-value">{{ds.data.days.length}}</div>
+          <div class="ds-card-label" translate>Days Covered</div>
+        </div>
+      </div>
+      <div class="col-xs-6 col-sm-3">
+        <div class="ds-card">
+          <div class="ds-card-value">{{ds.data.rows.length | localeNumber}}</div>
+          <div class="ds-card-label" translate>Folder/Device Buckets</div>
+        </div>
+      </div>
+    </div>
+
+    <div ng-if="ds.loading && !ds.data" class="ds-loading">
+      <span class="fa fa-spinner fa-spin"></span>
+      <span translate>Loading daily statistics...</span>
+    </div>
+    <div ng-if="ds.error" class="alert alert-danger" role="alert">{{ds.error}}</div>
+    <div ng-if="!ds.loading && ds.data && ds.data.rows.length === 0" class="alert alert-info" role="alert" translate>
+      No synchronization was recorded in the selected period. Statistics are collected as files finish syncing and are kept for the configured retention period.
+    </div>
+
+    <div ng-if="ds.chartSeries.length" class="ds-chart-wrap">
+      <daily-stats-chart days="ds.chartDays" series="ds.chartSeries" metric="{{ds.metric}}"></daily-stats-chart>
+      <div class="ds-legend">
+        <span class="ds-legend-item" ng-repeat="s in ds.chartSeries track by s.key">
+          <span class="ds-legend-dot" style="background: {{s.color}};"></span>
+          <span class="ds-legend-label" title="{{s.label}}">{{s.label}}</span>
+          <span class="ds-legend-total">{{ds.metricLabel(ds.seriesTotal(s))}}</span>
+        </span>
+      </div>
+    </div>
+
+    <div ng-if="ds.data && ds.data.rows.length" class="ds-table-wrap">
+      <table class="table table-condensed table-striped table-hover ds-table">
+        <thead>
+          <tr>
+            <th translate>Date</th>
+            <th translate>Folder</th>
+            <th translate>Device</th>
+            <th class="text-right" translate>Files</th>
+            <th class="text-right" translate>Bytes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr dir-paginate="r in ds.data.rows | orderBy:'-date' | itemsPerPage: 25">
+            <td>{{r.date}}</td>
+            <td>{{r.folder}}</td>
+            <td><span title="{{r.device}}">{{r.device | shortDeviceID}}</span></td>
+            <td class="text-right">{{r.files | localeNumber}}</td>
+            <td class="text-right">{{r.bytes | binary}}</td>
+          </tr>
+        </tbody>
+      </table>
+      <dir-pagination-controls boundary-links="true"></dir-pagination-controls>
+    </div>
+  </div>
+</modal>

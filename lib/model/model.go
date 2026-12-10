@@ -36,6 +36,7 @@ import (
 	"github.com/syncthing/syncthing/lib/build"
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/connections"
+	"github.com/syncthing/syncthing/lib/dailystats"
 	"github.com/syncthing/syncthing/lib/events"
 	"github.com/syncthing/syncthing/lib/fs"
 	"github.com/syncthing/syncthing/lib/ignore"
@@ -119,6 +120,10 @@ type Model interface {
 	ConnectionStats() map[string]any
 	DeviceStatistics() (map[protocol.DeviceID]stats.DeviceStatistics, error)
 	FolderStatistics() (map[string]stats.FolderStatistics, error)
+	// DailyStats returns the persistent daily per-folder/per-device
+	// synchronization statistics store. It is never nil for a model created
+	// with NewModel.
+	DailyStats() dailystats.Reader
 	UsageReportingStats(report *contract.Report, version int, preview bool)
 	ConnectedTo(remoteID protocol.DeviceID) bool
 
@@ -156,6 +161,8 @@ type model struct {
 	keyGen          *protocol.KeyGenerator
 	promotionTimer  *time.Timer
 	observed        *db.ObservedDB
+	// dailyStats records daily per-folder/per-device sync volumes.
+	dailyStats *dailystats.Store
 
 	// fields protected by mut
 	mut                            sync.RWMutex
@@ -257,12 +264,26 @@ func NewModel(cfg config.Wrapper, id protocol.DeviceID, sdb db.DB, protectedFile
 		m.deviceStatRefs[devID] = stats.NewDeviceStatisticsReference(db.NewTyped(sdb, "devicestats/"+devID.String()))
 		m.setConnRequestLimitersLocked(cfg)
 	}
+
+	// Daily per-folder/per-device synchronization statistics. The store is
+	// backed by the main database KV so buckets survive restarts; its Serve
+	// loop performs periodic retention cleanup.
+	m.dailyStats = dailystats.New(sdb, dailystats.WithRetention(
+		stats.DailyStatsRetentionFromDays(cfg.Options().DailyStatsRetentionDays),
+	))
+
 	m.Add(m.folderRunners)
 	m.Add(m.progressEmitter)
 	m.Add(m.indexHandlers)
+	m.Add(m.dailyStats)
 	m.Add(svcutil.AsService(m.serve, m.String()))
 
 	return m
+}
+
+// DailyStats returns the daily synchronization statistics store.
+func (m *model) DailyStats() dailystats.Reader {
+	return m.dailyStats
 }
 
 func (m *model) serve(ctx context.Context) error {

@@ -567,5 +567,19 @@
     "unknown device": "unknown device",
     "{%device%} wants to share folder \"{%folder%}\".": "{{device}} wants to share folder \"{{folder}}\".",
     "{%device%} wants to share folder \"{%folderlabel%}\" ({%folder%}).": "{{device}} wants to share folder \"{{folderlabel}}\" ({{folder}}).",
-    "{%reintroducer%} might reintroduce this device.": "{{reintroducer}} might reintroduce this device."
+    "{%reintroducer%} might reintroduce this device.": "{{reintroducer}} might reintroduce this device.",
+    "Daily Sync Statistics": "Daily Sync Statistics",
+    "Last 90 Days": "Last 90 Days",
+    "Bytes": "Bytes",
+    "Files": "Files",
+    "All Folders": "All Folders",
+    "All Devices": "All Devices",
+    "Refresh": "Refresh",
+    "Synced Files": "Synced Files",
+    "Synced Bytes": "Synced Bytes",
+    "Days Covered": "Days Covered",
+    "Folder/Device Buckets": "Folder/Device Buckets",
+    "Loading daily statistics...": "Loading daily statistics...",
+    "Failed to load daily statistics": "Failed to load daily statistics",
+    "No synchronization was recorded in the selected period. Statistics are collected as files finish syncing and are kept for the configured retention period.": "No synchronization was recorded in the selected period. Statistics are collected as files finish syncing and are kept for the configured retention period."
 }

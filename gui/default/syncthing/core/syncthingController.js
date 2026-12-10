@@ -1768,6 +1768,14 @@ angular.module('syncthing.core')
             },
         };
 
+        // Daily per-folder/per-device synchronization statistics. The
+        // modal's own controller performs the query and rendering; the
+        // broadcast asks it to refresh whenever the menu entry opens it.
+        $scope.showDailyStats = function () {
+            $rootScope.$broadcast('dailyStats:open');
+            showModal('#dailyStats');
+        };
+
         $scope.discardChangedSettings = function () {
             hideModal('#discard-changes-confirmation');
             $('#settings').off('hide.bs.modal')
