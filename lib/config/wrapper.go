@@ -99,6 +99,7 @@ type Wrapper interface {
 	Modify(ModifyFunction) (Waiter, error)
 	RemoveFolder(id string) (Waiter, error)
 	RemoveDevice(id protocol.DeviceID) (Waiter, error)
+	SetFolder(folder FolderConfiguration)
 
 	GUI() GUIConfiguration
 	LDAP() LDAPConfiguration
@@ -220,6 +221,15 @@ func (w *wrapper) RawCopy() Configuration {
 
 func (w *wrapper) Modify(fn ModifyFunction) (Waiter, error) {
 	return w.modifyQueued(fn)
+}
+
+// SetFolder replaces the stored folder configuration without queueing a
+// configuration commit. It is intended for low-level configuration loaders
+// and integration test setup that subsequently call Save.
+func (w *wrapper) SetFolder(folder FolderConfiguration) {
+	w.mut.Lock()
+	defer w.mut.Unlock()
+	w.cfg.SetFolder(folder)
 }
 
 func (w *wrapper) modifyQueued(modifyFunc ModifyFunction) (Waiter, error) {

@@ -280,6 +280,11 @@ type Wrapper struct {
 	serveReturnsOnCall map[int]struct {
 		result1 error
 	}
+	SetFolderStub        func(config.FolderConfiguration)
+	setFolderMutex       sync.RWMutex
+	setFolderArgsForCall []struct {
+		arg1 config.FolderConfiguration
+	}
 	SubscribeStub        func(config.Committer) config.Configuration
 	subscribeMutex       sync.RWMutex
 	subscribeArgsForCall []struct {
@@ -1711,6 +1716,38 @@ func (fake *Wrapper) ServeReturnsOnCall(i int, result1 error) {
 	fake.serveReturnsOnCall[i] = struct {
 		result1 error
 	}{result1}
+}
+
+func (fake *Wrapper) SetFolder(arg1 config.FolderConfiguration) {
+	fake.setFolderMutex.Lock()
+	fake.setFolderArgsForCall = append(fake.setFolderArgsForCall, struct {
+		arg1 config.FolderConfiguration
+	}{arg1})
+	stub := fake.SetFolderStub
+	fake.recordInvocation("SetFolder", []interface{}{arg1})
+	fake.setFolderMutex.Unlock()
+	if stub != nil {
+		fake.SetFolderStub(arg1)
+	}
+}
+
+func (fake *Wrapper) SetFolderCallCount() int {
+	fake.setFolderMutex.RLock()
+	defer fake.setFolderMutex.RUnlock()
+	return len(fake.setFolderArgsForCall)
+}
+
+func (fake *Wrapper) SetFolderCalls(stub func(config.FolderConfiguration)) {
+	fake.setFolderMutex.Lock()
+	defer fake.setFolderMutex.Unlock()
+	fake.SetFolderStub = stub
+}
+
+func (fake *Wrapper) SetFolderArgsForCall(i int) config.FolderConfiguration {
+	fake.setFolderMutex.RLock()
+	defer fake.setFolderMutex.RUnlock()
+	argsForCall := fake.setFolderArgsForCall[i]
+	return argsForCall.arg1
 }
 
 func (fake *Wrapper) Subscribe(arg1 config.Committer) config.Configuration {
