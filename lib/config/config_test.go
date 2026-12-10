@@ -1496,6 +1496,34 @@ func TestReceiveEncryptedFolderFixed(t *testing.T) {
 	}
 }
 
+func TestFolderLocalSyncPathsPrepared(t *testing.T) {
+	cfg := Configuration{
+		Folders: []FolderConfiguration{
+			{
+				ID:             "foo",
+				Path:           "testdata",
+				LocalSyncPaths: []string{"keep/../keep2", "/keep3/", ".", "..", "keep2"},
+			},
+		},
+	}
+
+	cfg.prepare(device1)
+
+	got := cfg.Folders[0].LocalSyncPaths
+	want := []string{"keep2", "keep3"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("LocalSyncPaths %v, want %v", got, want)
+	}
+
+	var buf bytes.Buffer
+	if err := cfg.WriteXML(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "<localSyncPath>keep2</localSyncPath>") {
+		t.Fatalf("local sync path not serialized in XML:\n%s", buf.String())
+	}
+}
+
 func TestXattrFilter(t *testing.T) {
 	cases := []struct {
 		in     []string

@@ -1660,7 +1660,7 @@ func TestIgnores(t *testing.T) {
 		ID: "fresh", Path: "XXX",
 		FilesystemType: config.FilesystemTypeFake,
 	}
-	ignores := ignore.New(fcfg.Filesystem())
+	ignores := &folderMatchers{synced: ignore.New(fcfg.Filesystem()), local: ignore.New(fcfg.Filesystem())}
 	m.mut.Lock()
 	m.folderCfgs[fcfg.ID] = fcfg
 	m.folderIgnores[fcfg.ID] = ignores

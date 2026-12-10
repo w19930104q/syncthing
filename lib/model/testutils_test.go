@@ -250,7 +250,10 @@ func (*alwaysChanged) Changed() bool {
 func folderIgnoresAlwaysReload(t testing.TB, m *testModel, fcfg config.FolderConfiguration) {
 	t.Helper()
 	m.removeFolder(fcfg)
-	ignores := ignore.New(fcfg.Filesystem(), ignore.WithChangeDetector(newAlwaysChanged()))
+	ignores := &folderMatchers{
+		synced: ignore.New(fcfg.Filesystem(), ignore.WithChangeDetector(newAlwaysChanged())),
+		local:  ignore.New(fcfg.Filesystem()),
+	}
 	m.mut.Lock()
 	m.addAndStartFolderLockedWithIgnores(fcfg, ignores)
 	m.mut.Unlock()

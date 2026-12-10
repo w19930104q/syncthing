@@ -1387,6 +1387,11 @@ macOS (“darwin”) looks as follows:
 Takes one parameter, \fBfolder\fP, and returns the content of the
 \fB\&.stignore\fP as the \fBignore\fP field. A second field, \fBexpanded\fP,
 provides a list of strings which represent globbing patterns described by gobwas/glob (based on standard wildcards) that match the patterns in \fB\&.stignore\fP and all the includes. If appropriate these globs are prepended by the following modifiers: \fB!\fP to negate the glob, \fB(?i)\fP to do case insensitive matching and \fB(?d)\fP to enable removing of ignored files in an otherwise empty directory.
+.sp
+The response also includes \fBlocalSyncPaths\fP, a list of folder\-relative paths
+that are synchronized on this device only. An empty list means the complete
+folder is synchronized. These paths are stored in the local configuration and
+are never shared through \fB\&.stignore\fP or the synchronization protocol.
 .INDENT 0.0
 .INDENT 3.5
 .sp
@@ -1398,6 +1403,10 @@ provides a list of strings which represent globbing patterns described by gobwas
   \(dqexpanded\(dq: [
     \(dq(?i)Backups\(dq,
     \(dq(?i)Backups/**\(dq
+  ],
+  \(dqlocalSyncPaths\(dq: [
+    \(dqPhotos/2026\(dq,
+    \(dqDocuments/Important\(dq
   ]
 }
 .EE
@@ -1405,10 +1414,14 @@ provides a list of strings which represent globbing patterns described by gobwas
 .UNINDENT
 .SS POST /rest/db/ignores
 .sp
-Expects a format similar to the output of \fI\%GET /rest/db/ignores\fP call, but only
-containing the \fBignore\fP field (\fBexpanded\fP field should be omitted).
+Expects a format similar to the output of \fI\%GET /rest/db/ignores\fP call,
+but only containing the \fBignore\fP and optional \fBlocalSyncPaths\fP fields
+(\fBexpanded\fP field should be omitted).
 It takes one parameter, \fBfolder\fP, and either updates the content of
-the \fB\&.stignore\fP echoing it back as a response, or returns an error.
+the \fB\&.stignore\fP and/or the device\-local synchronized paths, echoing the
+result back as a response, or returns an error. Saving local paths immediately
+schedules a full folder rescan and removes local files outside the selected
+paths.
 .SS GET /rest/db/localchanged
 .sp
 Added in version 0.14.55.

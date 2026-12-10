@@ -460,6 +460,16 @@ mechanism and how to set it up is described in a \fI\%separate chapter\fP\&.
 The following child elements may exist:
 .INDENT 0.0
 .TP
+.B localSyncPath
+A folder\-relative path that remains synchronized on this device. When one or
+more paths are configured, everything else in the folder is ignored locally
+and existing local files outside these paths are removed. This element is
+stored in the local configuration only, so it does not affect other devices
+or get transmitted in the synchronization protocol. Repeat the element to
+select multiple paths.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B device
 These must have the \fBid\fP attribute and can have an \fBintroducedBy\fP
 attribute, identifying the device that introduced us to share this folder

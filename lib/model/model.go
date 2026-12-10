@@ -92,6 +92,8 @@ type Model interface {
 	LoadIgnores(folder string) ([]string, []string, error)
 	CurrentIgnores(folder string) ([]string, []string, error)
 	SetIgnores(folder string, content []string) error
+	CurrentLocalSyncPaths(folder string) ([]string, error)
+	SetLocalSyncPaths(folder string, paths []string) error
 
 	GetFolderVersions(folder string) (map[string][]versioner.FileVersion, error)
 	RestoreFolderVersions(folder string, versions map[string]time.Time) (map[string]error, error)
@@ -161,7 +163,7 @@ type model struct {
 	mut                            sync.RWMutex
 	folderCfgs                     map[string]config.FolderConfiguration                  // folder -> cfg
 	deviceStatRefs                 map[protocol.DeviceID]*stats.DeviceStatisticsReference // deviceID -> statsRef
-	folderIgnores                  map[string]*ignore.Matcher                             // folder -> matcher object
+	folderIgnores                  map[string]folderMatcher                               // folder -> matcher object
 	folderRunners                  *serviceMap[string, service]                           // folder -> puller or scanner
 	folderRestartMuts              syncMutexMap                                           // folder -> restart mutex
 	folderVersioners               map[string]versioner.Versioner                         // folder -> versioner (may be nil)
@@ -183,7 +185,7 @@ type model struct {
 
 var _ config.Verifier = &model{}
 
-type folderFactory func(*model, *ignore.Matcher, config.FolderConfiguration, versioner.Versioner, events.Logger, *semaphore.Semaphore) service
+type folderFactory func(*model, folderMatcher, config.FolderConfiguration, versioner.Versioner, events.Logger, *semaphore.Semaphore) service
 
 var folderFactories = make(map[config.FolderType]folderFactory)
 
@@ -238,7 +240,7 @@ func NewModel(cfg config.Wrapper, id protocol.DeviceID, sdb db.DB, protectedFile
 		// fields protected by mut
 		folderCfgs:                     make(map[string]config.FolderConfiguration),
 		deviceStatRefs:                 make(map[protocol.DeviceID]*stats.DeviceStatisticsReference),
-		folderIgnores:                  make(map[string]*ignore.Matcher),
+		folderIgnores:                  make(map[string]folderMatcher),
 		folderRunners:                  newServiceMap[string, service](evLogger),
 		folderVersioners:               make(map[string]versioner.Versioner),
 		folderEncryptionPasswordTokens: make(map[string][]byte),
@@ -336,7 +338,10 @@ func (m *model) fatal(err error) {
 
 // Need to hold lock on m.mut when calling this.
 func (m *model) addAndStartFolderLocked(cfg config.FolderConfiguration) {
-	ignores := ignore.New(cfg.Filesystem())
+	ignores, err := newFolderMatchers(cfg.Filesystem(), cfg.LocalSyncPaths)
+	if err != nil {
+		panic(fmt.Errorf("creating local ignore matcher: %w", err))
+	}
 	if cfg.Type != config.FolderTypeReceiveEncrypted {
 		if err := ignores.Load(".stignore"); err != nil && !fs.IsNotExist(err) {
 			slog.Error("Failed to load ignores", slogutil.Error(err))
@@ -347,7 +352,7 @@ func (m *model) addAndStartFolderLocked(cfg config.FolderConfiguration) {
 }
 
 // Only needed for testing, use addAndStartFolderLocked instead.
-func (m *model) addAndStartFolderLockedWithIgnores(cfg config.FolderConfiguration, ignores *ignore.Matcher) {
+func (m *model) addAndStartFolderLockedWithIgnores(cfg config.FolderConfiguration, ignores folderMatcher) {
 	m.folderCfgs[cfg.ID] = cfg
 	m.folderIgnores[cfg.ID] = ignores
 
@@ -425,7 +430,7 @@ func (m *model) addAndStartFolderLockedWithIgnores(cfg config.FolderConfiguratio
 	slog.Info("Ready to synchronize", cfg.LogAttr())
 }
 
-func (m *model) warnAboutOverwritingProtectedFiles(cfg config.FolderConfiguration, ignores *ignore.Matcher) {
+func (m *model) warnAboutOverwritingProtectedFiles(cfg config.FolderConfiguration, ignores folderMatcher) {
 	if cfg.Type == config.FolderTypeSendOnly {
 		return
 	}
@@ -2198,7 +2203,7 @@ func (m *model) LoadIgnores(folder string) ([]string, []string, error) {
 	}
 
 	if !ignoresOk {
-		ignores = ignore.New(cfg.Filesystem())
+		ignores = &folderMatchers{synced: ignore.New(cfg.Filesystem()), local: ignore.New(cfg.Filesystem())}
 	}
 
 	err := ignores.Load(".stignore")
@@ -2239,6 +2244,56 @@ func (m *model) SetIgnores(folder string, content []string) error {
 		return fmt.Errorf("folder %s does not exist", cfg.Description())
 	}
 	return m.setIgnores(cfg, content)
+}
+
+func (m *model) CurrentLocalSyncPaths(folder string) ([]string, error) {
+	m.mut.RLock()
+	cfg, cfgOk := m.folderCfgs[folder]
+	matchers, matcherOk := m.folderIgnores[folder].(*folderMatchers)
+	m.mut.RUnlock()
+
+	if matcherOk {
+		return matchers.localSyncPaths(), nil
+	}
+	if !cfgOk {
+		var ok bool
+		cfg, ok = m.cfg.Folder(folder)
+		if !ok {
+			return nil, fmt.Errorf("folder %s does not exist", folder)
+		}
+	}
+	return slices.Clone(cfg.LocalSyncPaths), nil
+}
+
+func (m *model) SetLocalSyncPaths(folder string, paths []string) error {
+	cfg, ok := m.cfg.Folder(folder)
+	if !ok {
+		return fmt.Errorf("folder %s does not exist", folder)
+	}
+
+	matchers, err := newFolderMatchers(cfg.Filesystem(), paths)
+	if err != nil {
+		return err
+	}
+
+	var missing bool
+	waiter, err := m.cfg.Modify(func(cfg *config.Configuration) {
+		folderCfg, index, ok := cfg.Folder(folder)
+		if !ok {
+			missing = true
+			return
+		}
+		folderCfg.LocalSyncPaths = matchers.localSyncPaths()
+		cfg.Folders[index] = folderCfg
+	})
+	if err != nil {
+		return err
+	}
+	if missing {
+		return fmt.Errorf("folder %s does not exist", folder)
+	}
+	waiter.Wait()
+	return nil
 }
 
 func (m *model) setIgnores(cfg config.FolderConfiguration, content []string) error {
@@ -2999,6 +3054,28 @@ func (m *model) CommitConfiguration(from, to config.Configuration) bool {
 			clusterConfigDevices.add(fromCfg.DeviceIDs())
 			removedFolders[fromCfg.ID] = struct{}{}
 			continue
+		}
+
+		if !slices.Equal(fromCfg.LocalSyncPaths, toCfg.LocalSyncPaths) {
+			if runner, ok := m.folderRunners.Get(folderID); ok {
+				configurable, ok := runner.(interface {
+					updateFolderConfig(config.FolderConfiguration) error
+				})
+				if !ok {
+					m.fatal(fmt.Errorf("folder runner %T does not support local sync path updates", runner))
+					return true
+				}
+				if err := configurable.updateFolderConfig(toCfg); err != nil {
+					m.fatal(err)
+					return true
+				}
+				m.mut.Lock()
+				if currentCfg, ok := m.folderCfgs[folderID]; ok {
+					currentCfg.LocalSyncPaths = toCfg.LocalSyncPaths
+					m.folderCfgs[folderID] = currentCfg
+				}
+				m.mut.Unlock()
+			}
 		}
 
 		if fromCfg.Paused && toCfg.Paused {

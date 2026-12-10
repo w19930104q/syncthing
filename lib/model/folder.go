@@ -24,7 +24,6 @@ import (
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/events"
 	"github.com/syncthing/syncthing/lib/fs"
-	"github.com/syncthing/syncthing/lib/ignore"
 	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/protocol"
@@ -52,7 +51,7 @@ type folder struct {
 	model         *model
 	shortID       protocol.ShortID
 	db            db.DB
-	ignores       *ignore.Matcher
+	ignores       folderMatcher
 	mtimefs       fs.Filesystem
 	modTimeWindow time.Duration
 	done          chan struct{} // used externally, accessible regardless of serve
@@ -74,7 +73,8 @@ type folder struct {
 	pullErrors []FileError
 	errorsMut  sync.Mutex
 
-	doInSyncChan chan syncRequest
+	doInSyncChan     chan syncRequest
+	configUpdateChan chan folderConfigUpdate
 
 	forcedRescanRequested chan struct{}
 	forcedRescanPaths     map[string]struct{}
@@ -92,8 +92,21 @@ type folder struct {
 	warnedKqueue bool
 }
 
+type folderMatcher interface {
+	fs.Matcher
+	Load(string) error
+	Hash() string
+	Lines() []string
+	Patterns() []string
+}
+
 type syncRequest struct {
 	fn  func(context.Context) error
+	err chan error
+}
+
+type folderConfigUpdate struct {
+	cfg config.FolderConfiguration
 	err chan error
 }
 
@@ -101,7 +114,7 @@ type puller interface {
 	pull(ctx context.Context) (bool, error) // true when successful and should not be retried
 }
 
-func newFolder(model *model, ignores *ignore.Matcher, cfg config.FolderConfiguration, evLogger events.Logger, ioLimiter *semaphore.Semaphore, ver versioner.Versioner) *folder {
+func newFolder(model *model, ignores folderMatcher, cfg config.FolderConfiguration, evLogger events.Logger, ioLimiter *semaphore.Semaphore, ver versioner.Versioner) *folder {
 	f := folder{
 		stateTracker:              newStateTracker(cfg.ID, evLogger),
 		FolderConfiguration:       cfg,
@@ -127,7 +140,8 @@ func newFolder(model *model, ignores *ignore.Matcher, cfg config.FolderConfigura
 
 		pullScheduled: make(chan struct{}, 1), // This needs to be 1-buffered so that we queue a pull if we're busy when it comes.
 
-		doInSyncChan: make(chan syncRequest),
+		doInSyncChan:     make(chan syncRequest),
+		configUpdateChan: make(chan folderConfigUpdate, 1),
 
 		forcedRescanRequested: make(chan struct{}, 1),
 		forcedRescanPaths:     make(map[string]struct{}),
@@ -144,6 +158,34 @@ func newFolder(model *model, ignores *ignore.Matcher, cfg config.FolderConfigura
 	registerFolderMetrics(f.ID)
 
 	return &f
+}
+
+func (f *folder) updateFolderConfig(cfg config.FolderConfiguration) error {
+	update := folderConfigUpdate{cfg: cfg, err: make(chan error, 1)}
+	select {
+	case f.configUpdateChan <- update:
+	case <-f.done:
+		return context.Canceled
+	}
+	return <-update.err
+}
+
+func (f *folder) applyFolderConfig(cfg config.FolderConfiguration) error {
+	matchers, ok := f.ignores.(*folderMatchers)
+	if !ok {
+		return nil
+	}
+	oldPaths := matchers.localSyncPaths()
+	if err := removeUnselectedLocalPaths(f.mtimefs, oldPaths, cfg.LocalSyncPaths); err != nil {
+		return err
+	}
+	if err := matchers.setLocalSyncPaths(cfg.LocalSyncPaths); err != nil {
+		return err
+	}
+	f.FolderConfiguration = cfg
+	f.ignoresUpdated()
+	f.ScheduleScan()
+	return nil
 }
 
 func (f *folder) Serve(ctx context.Context) error {
@@ -238,6 +280,11 @@ func (f *folder) Serve(ctx context.Context) error {
 			f.sl.DebugContext(ctx, "Running something due to request")
 			err = req.fn(ctx)
 			req.err <- err
+
+		case update := <-f.configUpdateChan:
+			f.sl.DebugContext(ctx, "Applying folder configuration update")
+			err = f.applyFolderConfig(update.cfg)
+			update.err <- err
 
 		case next := <-f.scanDelay:
 			f.sl.DebugContext(ctx, "Delaying scan")

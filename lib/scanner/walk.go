@@ -35,7 +35,7 @@ type Config struct {
 	// Limit walking to these paths within Dir, or no limit if Sub is empty
 	Subs []string
 	// If Matcher is not nil, it is used to identify files to ignore which were specified by the user.
-	Matcher *ignore.Matcher
+	Matcher fs.Matcher
 	// Number of hours to keep temporary files for
 	TempLifetime time.Duration
 	// If CurrentFiler is not nil, it is queried for the current file before rescanning.
@@ -104,6 +104,8 @@ func newWalker(cfg Config) *walker {
 		panic("no filesystem specified")
 	}
 	if w.Matcher == nil {
+		w.Matcher = ignore.New(w.Filesystem)
+	} else if matcher, ok := w.Matcher.(*ignore.Matcher); ok && matcher == nil {
 		w.Matcher = ignore.New(w.Filesystem)
 	}
 

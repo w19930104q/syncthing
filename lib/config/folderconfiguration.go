@@ -21,6 +21,7 @@ import (
 
 	"github.com/shirou/gopsutil/v4/disk"
 
+	"github.com/syncthing/syncthing/internal/slogutil"
 	"github.com/syncthing/syncthing/lib/build"
 	"github.com/syncthing/syncthing/lib/fs"
 	"github.com/syncthing/syncthing/lib/protocol"
@@ -53,6 +54,7 @@ type FolderConfiguration struct {
 	Path                    string                      `json:"path" xml:"path,attr"`
 	Type                    FolderType                  `json:"type" xml:"type,attr"`
 	Devices                 []FolderDeviceConfiguration `json:"devices" xml:"device"`
+	LocalSyncPaths          []string                    `json:"localSyncPaths,omitempty" xml:"localSyncPath,omitempty" restart:"false" nodefault:"true"`
 	Group                   string                      `json:"group" xml:"group,attr,omitempty" restart:"false"`
 	RescanIntervalS         int                         `json:"rescanIntervalS" xml:"rescanIntervalS,attr" default:"3600"`
 	FSWatcherEnabled        bool                        `json:"fsWatcherEnabled" xml:"fsWatcherEnabled,attr" default:"true"`
@@ -116,6 +118,7 @@ func (f FolderConfiguration) Copy() FolderConfiguration {
 	c := f
 	c.Devices = make([]FolderDeviceConfiguration, len(f.Devices))
 	copy(c.Devices, f.Devices)
+	c.LocalSyncPaths = slices.Clone(f.LocalSyncPaths)
 	c.Versioning = f.Versioning.Copy()
 	return c
 }
@@ -277,6 +280,27 @@ func (f *FolderConfiguration) DeviceIDs() []protocol.DeviceID {
 }
 
 func (f *FolderConfiguration) prepare(myID protocol.DeviceID, existingDevices map[protocol.DeviceID]*DeviceConfiguration) {
+	var paths []string
+	seen := make(map[string]struct{}, len(f.LocalSyncPaths))
+	for _, p := range f.LocalSyncPaths {
+		clean, err := fs.Canonicalize(p)
+		if err != nil || clean == "." {
+			attrs := []any{slog.String("path", p)}
+			if err != nil {
+				attrs = append(attrs, slogutil.Error(err))
+			}
+			slog.Warn("Skipping invalid local sync path", attrs...)
+			continue
+		}
+		if _, ok := seen[clean]; ok {
+			continue
+		}
+		seen[clean] = struct{}{}
+		paths = append(paths, clean)
+	}
+	slices.Sort(paths)
+	f.LocalSyncPaths = paths
+
 	// Ensure that
 	// - any loose devices are not present in the wrong places
 	// - there are no duplicate devices
@@ -344,6 +368,7 @@ func (f FolderConfiguration) RequiresRestartOnly() FolderConfiguration {
 		}
 		return v == "false"
 	})
+	copy.LocalSyncPaths = nil
 	return copy
 }
 

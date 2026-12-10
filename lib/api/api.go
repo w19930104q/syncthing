@@ -1312,10 +1312,12 @@ func (s *service) getDBIgnores(w http.ResponseWriter, r *http.Request) {
 	folder := qs.Get("folder")
 
 	lines, patterns, err := s.model.LoadIgnores(folder)
+	localSyncPaths, localErr := s.model.CurrentLocalSyncPaths(folder)
 	sendJSON(w, map[string]any{
-		"ignore":   lines,
-		"expanded": patterns,
-		"error":    errorString(err),
+		"ignore":         lines,
+		"expanded":       patterns,
+		"localSyncPaths": localSyncPaths,
+		"error":          errorString(errors.Join(err, localErr)),
 	})
 }
 
@@ -1336,10 +1338,18 @@ func (s *service) postDBIgnores(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = s.model.SetIgnores(qs.Get("folder"), data["ignore"])
+	folder := qs.Get("folder")
+	err = s.model.SetIgnores(folder, data["ignore"])
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if localSyncPaths, ok := data["localSyncPaths"]; ok {
+		err = s.model.SetLocalSyncPaths(folder, localSyncPaths)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
 
 	s.getDBIgnores(w, r)

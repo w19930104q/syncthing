@@ -293,6 +293,15 @@ func (cfg *Configuration) prepare(myID protocol.DeviceID) error {
 
 	structutil.FillNilExceptDeprecated(cfg)
 
+	for i := range cfg.Folders {
+		if len(cfg.Folders[i].LocalSyncPaths) == 0 {
+			cfg.Folders[i].LocalSyncPaths = nil
+		}
+	}
+	if len(cfg.Defaults.Folder.LocalSyncPaths) == 0 {
+		cfg.Defaults.Folder.LocalSyncPaths = nil
+	}
+
 	// TestIssue1750 relies on migrations happening after preparing options.
 	cfg.applyMigrations()
 

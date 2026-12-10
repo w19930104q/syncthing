@@ -100,15 +100,15 @@ type Model struct {
 	connectedToReturnsOnCall map[int]struct {
 		result1 bool
 	}
-	ConnectionStatsStub        func() map[string]interface{}
+	ConnectionStatsStub        func() map[string]any
 	connectionStatsMutex       sync.RWMutex
 	connectionStatsArgsForCall []struct {
 	}
 	connectionStatsReturns struct {
-		result1 map[string]interface{}
+		result1 map[string]any
 	}
 	connectionStatsReturnsOnCall map[int]struct {
-		result1 map[string]interface{}
+		result1 map[string]any
 	}
 	CurrentFolderFileStub        func(string, string) (protocol.FileInfo, bool, error)
 	currentFolderFileMutex       sync.RWMutex
@@ -156,6 +156,19 @@ type Model struct {
 		result1 []string
 		result2 []string
 		result3 error
+	}
+	CurrentLocalSyncPathsStub        func(string) ([]string, error)
+	currentLocalSyncPathsMutex       sync.RWMutex
+	currentLocalSyncPathsArgsForCall []struct {
+		arg1 string
+	}
+	currentLocalSyncPathsReturns struct {
+		result1 []string
+		result2 error
+	}
+	currentLocalSyncPathsReturnsOnCall map[int]struct {
+		result1 []string
+		result2 error
 	}
 	DelayScanStub        func(string, time.Duration)
 	delayScanMutex       sync.RWMutex
@@ -638,6 +651,18 @@ type Model struct {
 	setIgnoresReturnsOnCall map[int]struct {
 		result1 error
 	}
+	SetLocalSyncPathsStub        func(string, []string) error
+	setLocalSyncPathsMutex       sync.RWMutex
+	setLocalSyncPathsArgsForCall []struct {
+		arg1 string
+		arg2 []string
+	}
+	setLocalSyncPathsReturns struct {
+		result1 error
+	}
+	setLocalSyncPathsReturnsOnCall map[int]struct {
+		result1 error
+	}
 	StateStub        func(string) (string, time.Time, error)
 	stateMutex       sync.RWMutex
 	stateArgsForCall []struct {
@@ -1092,7 +1117,7 @@ func (fake *Model) ConnectedToReturnsOnCall(i int, result1 bool) {
 	}{result1}
 }
 
-func (fake *Model) ConnectionStats() map[string]interface{} {
+func (fake *Model) ConnectionStats() map[string]any {
 	fake.connectionStatsMutex.Lock()
 	ret, specificReturn := fake.connectionStatsReturnsOnCall[len(fake.connectionStatsArgsForCall)]
 	fake.connectionStatsArgsForCall = append(fake.connectionStatsArgsForCall, struct {
@@ -1116,32 +1141,32 @@ func (fake *Model) ConnectionStatsCallCount() int {
 	return len(fake.connectionStatsArgsForCall)
 }
 
-func (fake *Model) ConnectionStatsCalls(stub func() map[string]interface{}) {
+func (fake *Model) ConnectionStatsCalls(stub func() map[string]any) {
 	fake.connectionStatsMutex.Lock()
 	defer fake.connectionStatsMutex.Unlock()
 	fake.ConnectionStatsStub = stub
 }
 
-func (fake *Model) ConnectionStatsReturns(result1 map[string]interface{}) {
+func (fake *Model) ConnectionStatsReturns(result1 map[string]any) {
 	fake.connectionStatsMutex.Lock()
 	defer fake.connectionStatsMutex.Unlock()
 	fake.ConnectionStatsStub = nil
 	fake.connectionStatsReturns = struct {
-		result1 map[string]interface{}
+		result1 map[string]any
 	}{result1}
 }
 
-func (fake *Model) ConnectionStatsReturnsOnCall(i int, result1 map[string]interface{}) {
+func (fake *Model) ConnectionStatsReturnsOnCall(i int, result1 map[string]any) {
 	fake.connectionStatsMutex.Lock()
 	defer fake.connectionStatsMutex.Unlock()
 	fake.ConnectionStatsStub = nil
 	if fake.connectionStatsReturnsOnCall == nil {
 		fake.connectionStatsReturnsOnCall = make(map[int]struct {
-			result1 map[string]interface{}
+			result1 map[string]any
 		})
 	}
 	fake.connectionStatsReturnsOnCall[i] = struct {
-		result1 map[string]interface{}
+		result1 map[string]any
 	}{result1}
 }
 
@@ -1346,6 +1371,70 @@ func (fake *Model) CurrentIgnoresReturnsOnCall(i int, result1 []string, result2 
 		result2 []string
 		result3 error
 	}{result1, result2, result3}
+}
+
+func (fake *Model) CurrentLocalSyncPaths(arg1 string) ([]string, error) {
+	fake.currentLocalSyncPathsMutex.Lock()
+	ret, specificReturn := fake.currentLocalSyncPathsReturnsOnCall[len(fake.currentLocalSyncPathsArgsForCall)]
+	fake.currentLocalSyncPathsArgsForCall = append(fake.currentLocalSyncPathsArgsForCall, struct {
+		arg1 string
+	}{arg1})
+	stub := fake.CurrentLocalSyncPathsStub
+	fakeReturns := fake.currentLocalSyncPathsReturns
+	fake.recordInvocation("CurrentLocalSyncPaths", []interface{}{arg1})
+	fake.currentLocalSyncPathsMutex.Unlock()
+	if stub != nil {
+		return stub(arg1)
+	}
+	if specificReturn {
+		return ret.result1, ret.result2
+	}
+	return fakeReturns.result1, fakeReturns.result2
+}
+
+func (fake *Model) CurrentLocalSyncPathsCallCount() int {
+	fake.currentLocalSyncPathsMutex.RLock()
+	defer fake.currentLocalSyncPathsMutex.RUnlock()
+	return len(fake.currentLocalSyncPathsArgsForCall)
+}
+
+func (fake *Model) CurrentLocalSyncPathsCalls(stub func(string) ([]string, error)) {
+	fake.currentLocalSyncPathsMutex.Lock()
+	defer fake.currentLocalSyncPathsMutex.Unlock()
+	fake.CurrentLocalSyncPathsStub = stub
+}
+
+func (fake *Model) CurrentLocalSyncPathsArgsForCall(i int) string {
+	fake.currentLocalSyncPathsMutex.RLock()
+	defer fake.currentLocalSyncPathsMutex.RUnlock()
+	argsForCall := fake.currentLocalSyncPathsArgsForCall[i]
+	return argsForCall.arg1
+}
+
+func (fake *Model) CurrentLocalSyncPathsReturns(result1 []string, result2 error) {
+	fake.currentLocalSyncPathsMutex.Lock()
+	defer fake.currentLocalSyncPathsMutex.Unlock()
+	fake.CurrentLocalSyncPathsStub = nil
+	fake.currentLocalSyncPathsReturns = struct {
+		result1 []string
+		result2 error
+	}{result1, result2}
+}
+
+func (fake *Model) CurrentLocalSyncPathsReturnsOnCall(i int, result1 []string, result2 error) {
+	fake.currentLocalSyncPathsMutex.Lock()
+	defer fake.currentLocalSyncPathsMutex.Unlock()
+	fake.CurrentLocalSyncPathsStub = nil
+	if fake.currentLocalSyncPathsReturnsOnCall == nil {
+		fake.currentLocalSyncPathsReturnsOnCall = make(map[int]struct {
+			result1 []string
+			result2 error
+		})
+	}
+	fake.currentLocalSyncPathsReturnsOnCall[i] = struct {
+		result1 []string
+		result2 error
+	}{result1, result2}
 }
 
 func (fake *Model) DelayScan(arg1 string, arg2 time.Duration) {
@@ -3668,6 +3757,73 @@ func (fake *Model) SetIgnoresReturnsOnCall(i int, result1 error) {
 		})
 	}
 	fake.setIgnoresReturnsOnCall[i] = struct {
+		result1 error
+	}{result1}
+}
+
+func (fake *Model) SetLocalSyncPaths(arg1 string, arg2 []string) error {
+	var arg2Copy []string
+	if arg2 != nil {
+		arg2Copy = make([]string, len(arg2))
+		copy(arg2Copy, arg2)
+	}
+	fake.setLocalSyncPathsMutex.Lock()
+	ret, specificReturn := fake.setLocalSyncPathsReturnsOnCall[len(fake.setLocalSyncPathsArgsForCall)]
+	fake.setLocalSyncPathsArgsForCall = append(fake.setLocalSyncPathsArgsForCall, struct {
+		arg1 string
+		arg2 []string
+	}{arg1, arg2Copy})
+	stub := fake.SetLocalSyncPathsStub
+	fakeReturns := fake.setLocalSyncPathsReturns
+	fake.recordInvocation("SetLocalSyncPaths", []interface{}{arg1, arg2Copy})
+	fake.setLocalSyncPathsMutex.Unlock()
+	if stub != nil {
+		return stub(arg1, arg2)
+	}
+	if specificReturn {
+		return ret.result1
+	}
+	return fakeReturns.result1
+}
+
+func (fake *Model) SetLocalSyncPathsCallCount() int {
+	fake.setLocalSyncPathsMutex.RLock()
+	defer fake.setLocalSyncPathsMutex.RUnlock()
+	return len(fake.setLocalSyncPathsArgsForCall)
+}
+
+func (fake *Model) SetLocalSyncPathsCalls(stub func(string, []string) error) {
+	fake.setLocalSyncPathsMutex.Lock()
+	defer fake.setLocalSyncPathsMutex.Unlock()
+	fake.SetLocalSyncPathsStub = stub
+}
+
+func (fake *Model) SetLocalSyncPathsArgsForCall(i int) (string, []string) {
+	fake.setLocalSyncPathsMutex.RLock()
+	defer fake.setLocalSyncPathsMutex.RUnlock()
+	argsForCall := fake.setLocalSyncPathsArgsForCall[i]
+	return argsForCall.arg1, argsForCall.arg2
+}
+
+func (fake *Model) SetLocalSyncPathsReturns(result1 error) {
+	fake.setLocalSyncPathsMutex.Lock()
+	defer fake.setLocalSyncPathsMutex.Unlock()
+	fake.SetLocalSyncPathsStub = nil
+	fake.setLocalSyncPathsReturns = struct {
+		result1 error
+	}{result1}
+}
+
+func (fake *Model) SetLocalSyncPathsReturnsOnCall(i int, result1 error) {
+	fake.setLocalSyncPathsMutex.Lock()
+	defer fake.setLocalSyncPathsMutex.Unlock()
+	fake.SetLocalSyncPathsStub = nil
+	if fake.setLocalSyncPathsReturnsOnCall == nil {
+		fake.setLocalSyncPathsReturnsOnCall = make(map[int]struct {
+			result1 error
+		})
+	}
+	fake.setLocalSyncPathsReturnsOnCall[i] = struct {
 		result1 error
 	}{result1}
 }
