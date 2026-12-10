@@ -10,6 +10,14 @@
             <span class="fas fa-cog"></span> <span translate>General</span>
           </a>
         </li>
+        <li ng-class="{disabled: isFolderTabDisabled('schedule')}">
+          <a
+            ng-attr-data-toggle="{{isFolderTabDisabled('schedule') ? undefined : 'tab'}}"
+            ng-attr-href="{{isFolderTabDisabled('schedule') ? undefined : '#folder-schedule'}}"
+            ng-click="onFolderTabClick($event, 'schedule')">
+            <span class="fas fa-clock"></span> <span translate>Schedule</span>
+          </a>
+        </li>
         <li ng-class="{disabled: isFolderTabDisabled('sharing')}">
           <a
             ng-attr-data-toggle="{{isFolderTabDisabled('sharing') ? undefined : 'tab'}}"
@@ -89,6 +97,70 @@
                 <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" translate-value-other-folder-label="{{folderPathErrors.otherLabel}}" ng-if="folderPathErrors.otherLabel.length != 0">Warning, this path is a parent directory of an existing folder "{%otherFolderLabel%}" ({%otherFolder%}).</span>
               </span>
             </p>
+          </div>
+        </div>
+
+        <div id="folder-schedule" class="tab-pane">
+          <div class="form-group">
+            <label class="checkbox">
+              <input type="checkbox" ng-model="currentFolder.schedule.enabled" />
+              <span translate>Enable scheduled pause</span>
+            </label>
+            <p class="help-block" translate>
+              Pause this folder during the selected weekly time window and resume it outside the window. At a switch, Syncthing stops the folder through its normal lifecycle: completed files are published atomically, and interrupted block transfers are kept as hidden temporary files for resumption.
+            </p>
+          </div>
+
+          <div>
+            <div class="form-group">
+              <label translate>Weekdays</label>
+              <div class="row">
+                <div class="col-xs-6 col-sm-3 col-md-2" ng-repeat="day in scheduleWeekdays">
+                  <label class="checkbox">
+                    <input type="checkbox"
+                           ng-checked="scheduleDaySelected(day.id)"
+                           ng-click="toggleScheduleDay(day.id)"
+                           ng-disabled="!currentFolder.schedule.enabled" />
+                    <span>{{day.key | translate}}</span>
+                  </label>
+                </div>
+              </div>
+              <button type="button" class="btn btn-default btn-sm" ng-click="applyWorkdaySchedulePreset()">
+                <span class="fas fa-business-time"></span>&nbsp;<span translate>Use workday daytime preset (Mon–Fri 09:00–18:00)</span>
+              </button>
+            </div>
+
+            <div class="row">
+              <div class="col-sm-4 form-group" ng-class="{'has-error': folderEditor.scheduleStart.$invalid && folderEditor.scheduleStart.$dirty}">
+                <label for="scheduleStart" translate>Start time</label>
+                <input id="scheduleStart" name="scheduleStart" class="form-control" type="time"
+                       ng-model="currentFolder._schedule.start"
+                       ng-required="currentFolder.schedule.enabled"
+                       ng-disabled="!currentFolder.schedule.enabled" />
+              </div>
+              <div class="col-sm-4 form-group" ng-class="{'has-error': folderEditor.scheduleEnd.$invalid && folderEditor.scheduleEnd.$dirty}">
+                <label for="scheduleEnd" translate>End time</label>
+                <input id="scheduleEnd" name="scheduleEnd" class="form-control" type="time"
+                       ng-model="currentFolder._schedule.end"
+                       ng-required="currentFolder.schedule.enabled"
+                       ng-disabled="!currentFolder.schedule.enabled" />
+              </div>
+              <div class="col-sm-4 form-group">
+                <label for="scheduleTimezone" translate>Timezone</label>
+                <input id="scheduleTimezone" class="form-control" type="text"
+                       ng-model="currentFolder._schedule.timezone"
+                       ng-disabled="!currentFolder.schedule.enabled"
+                       placeholder="{{'Local system timezone' | translate}}" />
+                <p class="help-block" translate>Leave empty to use the system timezone, for example Asia/Shanghai.</p>
+              </div>
+            </div>
+            <p class="help-block" translate>
+              Times use 24-hour HH:MM. An end time earlier than the start crosses midnight.
+            </p>
+          </div>
+
+          <div class="alert alert-info" ng-if="scheduleNextSwitchText(currentFolder)">
+            <span class="fas fa-clock"></span>&nbsp;{{scheduleNextSwitchText(currentFolder)}}
           </div>
         </div>
 

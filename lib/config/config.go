@@ -366,6 +366,10 @@ func (cfg *Configuration) prepareFolders(myID protocol.DeviceID, existingDevices
 			return nil, fmt.Errorf("folder %q: %w", folder.ID, errFolderPathEmpty)
 		}
 
+		if err := folder.Schedule.Normalize(); err != nil {
+			return nil, fmt.Errorf("folder %q: %w", folder.ID, err)
+		}
+
 		if _, ok := existingFolders[folder.ID]; ok {
 			return nil, fmt.Errorf("folder %q: %w", folder.ID, errFolderIDDuplicate)
 		}

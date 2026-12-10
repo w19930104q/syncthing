@@ -36,6 +36,7 @@ import (
 	"github.com/syncthing/syncthing/lib/model"
 	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/protocol"
+	"github.com/syncthing/syncthing/lib/schedule"
 	"github.com/syncthing/syncthing/lib/svcutil"
 	"github.com/syncthing/syncthing/lib/tlsutil"
 	"github.com/syncthing/syncthing/lib/upgrade"
@@ -256,6 +257,11 @@ func (a *App) startup() error {
 	a.Internals = newInternals(m)
 
 	a.mainService.Add(m)
+
+	// The schedule scheduler changes FolderConfiguration.Paused at configured
+	// transitions. It reuses the model's normal graceful folder stop/start
+	// path instead of interrupting transfers outside the puller lifecycle.
+	a.mainService.Add(schedule.NewScheduler(a.cfg))
 
 	// The TLS configuration is used for both the listening socket and outgoing
 	// connections.

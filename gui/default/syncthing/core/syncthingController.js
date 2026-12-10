@@ -32,6 +32,7 @@ angular.module('syncthing.core')
             }
 
             setInterval($scope.refresh, 10000);
+            setInterval($scope.refreshScheduleStatus, 15000);
             Events.start();
         }
 
@@ -102,6 +103,16 @@ angular.module('syncthing.core')
         $scope.failed = {};
         $scope.localChanged = {};
         $scope.scanProgress = {};
+        $scope.scheduleStatuses = {};
+        $scope.scheduleWeekdays = [
+            {id: 'sun', key: 'Sunday'},
+            {id: 'mon', key: 'Monday'},
+            {id: 'tue', key: 'Tuesday'},
+            {id: 'wed', key: 'Wednesday'},
+            {id: 'thu', key: 'Thursday'},
+            {id: 'fri', key: 'Friday'},
+            {id: 'sat', key: 'Saturday'}
+        ];
         $scope.themes = [];
         $scope.globalChangeEvents = {};
         $scope.metricRates = false;
@@ -208,6 +219,7 @@ angular.module('syncthing.core')
                 refreshConfig(),
                 refreshCluster(),
                 refreshConnectionStats(),
+                $scope.refreshScheduleStatus(),
             ]).then(function() {
                 $http.get(urlbase + '/system/version').success(function (data) {
                     console.log("version", data);
@@ -440,6 +452,7 @@ angular.module('syncthing.core')
 
         $scope.$on(Events.CONFIG_SAVED, function (event, arg) {
             updateLocalConfig(arg.data);
+            $scope.refreshScheduleStatus();
 
             $http.get(urlbase + '/config/insync').success(function (data) {
                 $scope.configInSync = data.configInSync;
@@ -857,6 +870,89 @@ angular.module('syncthing.core')
                 }),
             ]);
         }
+
+        $scope.refreshScheduleStatus = function () {
+            return $http.get(urlbase + '/schedule').success(function (data) {
+                var statuses = {};
+                (data.folders || []).forEach(function (status) {
+                    statuses[status.folderID] = status;
+                });
+                $scope.scheduleStatuses = statuses;
+            }).error($scope.emitHTTPError);
+        };
+
+        $scope.scheduleNextSwitchText = function (folder) {
+            var status = $scope.scheduleStatuses[folder.id];
+            if (!folder.schedule || !folder.schedule.enabled || !status || !status.nextTransition) {
+                return '';
+            }
+            var time = $filter('date')(new Date(status.nextTransition), 'yyyy-MM-dd HH:mm:ss');
+            var key = status.nextPaused ? 'Scheduled pause at {{time}}' : 'Scheduled resume at {{time}}';
+            return $translate.instant(key, {time: time});
+        };
+
+        $scope.initFolderScheduleEditor = function (folder) {
+            if (!folder.schedule) {
+                folder.schedule = {enabled: false, timezone: '', windows: []};
+            }
+            var schedule = folder.schedule;
+            var window = (schedule.windows && schedule.windows.length > 0) ? schedule.windows[0] : {};
+            var days = angular.copy(window.days || schedule.weekdays || ['mon', 'tue', 'wed', 'thu', 'fri']);
+            if (!angular.isArray(days)) {
+                days = [];
+            }
+            folder._schedule = {
+                days: days,
+                start: window.start || schedule.start || '09:00',
+                end: window.end || schedule.end || '18:00',
+                timezone: schedule.timezone || ''
+            };
+        };
+
+        $scope.applyWorkdaySchedulePreset = function () {
+            $scope.currentFolder.schedule.enabled = true;
+            $scope.currentFolder._schedule.days = ['mon', 'tue', 'wed', 'thu', 'fri'];
+            $scope.currentFolder._schedule.start = '09:00';
+            $scope.currentFolder._schedule.end = '18:00';
+        };
+
+        $scope.scheduleDaySelected = function (day) {
+            var editor = $scope.currentFolder && $scope.currentFolder._schedule;
+            return !!editor && angular.isArray(editor.days) && editor.days.indexOf(day) >= 0;
+        };
+
+        $scope.toggleScheduleDay = function (day) {
+            var editor = $scope.currentFolder && $scope.currentFolder._schedule;
+            if (!editor || !angular.isArray(editor.days)) {
+                return;
+            }
+            var index = editor.days.indexOf(day);
+            if (index >= 0) {
+                editor.days.splice(index, 1);
+            } else {
+                editor.days.push(day);
+            }
+        };
+
+        $scope.normalizeFolderSchedule = function (folderCfg) {
+            var editor = folderCfg._schedule;
+            if (!editor) {
+                return;
+            }
+            var days = (editor.days || []).filter(function (day) {
+                return !!day;
+            });
+            folderCfg.schedule = {
+                enabled: !!(folderCfg.schedule && folderCfg.schedule.enabled),
+                timezone: (editor.timezone || '').trim(),
+                windows: [{
+                    days: days,
+                    start: editor.start || '',
+                    end: editor.end || ''
+                }]
+            };
+            delete folderCfg._schedule;
+        };
 
         $scope.refreshNeed = function (page, perpage) {
             if (!$scope.neededFolder) {
@@ -1819,6 +1915,7 @@ angular.module('syncthing.core')
             return $http.put(urlbase + '/config', cfg, opts).finally(function () {
                 console.log('saveConfig', $scope.config);
                 refreshConfig();
+                $scope.refreshScheduleStatus();
                 clearTimeout(timeout);
                 hideModal('#savingChanges');
             }).catch($scope.emitHTTPError);
@@ -2485,6 +2582,7 @@ angular.module('syncthing.core')
 
         $scope.editFolderExisting = function (folderCfg, initialTab) {
             $scope.currentFolder = angular.copy(folderCfg);
+            $scope.initFolderScheduleEditor($scope.currentFolder);
             $scope.currentFolder._editing = "existing";
             editFolderLoadIgnores();
             editFolder(initialTab);
@@ -2520,6 +2618,7 @@ angular.module('syncthing.core')
             $q.all([
                 $http.get(urlbase + '/config/defaults/folder').then(function (response) {
                     $scope.currentFolder = response.data;
+                    $scope.initFolderScheduleEditor($scope.currentFolder);
                     $scope.currentFolder._editing = "defaults";
                 }),
                 getDefaultIgnores().then(editFolderInitIgnores),
@@ -2588,6 +2687,7 @@ angular.module('syncthing.core')
         function addFolderInit(folderID) {
             return $http.get(urlbase + '/config/defaults/folder').then(function (response) {
                 $scope.currentFolder = response.data;
+                $scope.initFolderScheduleEditor($scope.currentFolder);
                 $scope.currentFolder.id = folderID;
                 initShareEditing('folder');
                 $scope.currentSharing.unrelated = $scope.currentSharing.unrelated.concat($scope.currentSharing.shared);
@@ -2624,6 +2724,7 @@ angular.module('syncthing.core')
 
             $scope.validateXattrFilter();
             var folderCfg = angular.copy($scope.currentFolder);
+            $scope.normalizeFolderSchedule(folderCfg);
             $scope.currentSharing.selected[$scope.myID] = true;
             var newDevices = [];
             folderCfg.devices.forEach(function (dev) {

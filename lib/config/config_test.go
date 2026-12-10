@@ -125,6 +125,10 @@ func TestDefaultValues(t *testing.T) {
 					MaxTotalSize:       4096,
 				},
 				BlockIndexing: true,
+				Schedule: FolderSchedule{
+					Weekdays: ScheduleDays{},
+					Windows:  []ScheduleWindow{},
+				},
 			},
 			Device: DeviceConfiguration{
 				Addresses:       []string{"dynamic"},
@@ -204,6 +208,10 @@ func TestDeviceConfig(t *testing.T) {
 					Entries:            []XattrFilterEntry{},
 				},
 				BlockIndexing: true,
+				Schedule: FolderSchedule{
+					Weekdays: ScheduleDays{},
+					Windows:  []ScheduleWindow{},
+				},
 			},
 		}
 

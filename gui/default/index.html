@@ -428,6 +428,10 @@
                             <span tooltip data-original-title="{{folder.path}}">{{folder.path}}</span>
                           </td>
                         </tr>
+                        <tr ng-if="folder.schedule && folder.schedule.enabled">
+                          <th><span class="fas fa-fw fa-clock"></span>&nbsp;<span translate>Scheduled Pause</span></th>
+                          <td class="text-right" ng-bind="scheduleNextSwitchText(folder)"></td>
+                        </tr>
                         <tr ng-if="!folder.paused && (model[folder.id].invalid || model[folder.id].error)">
                           <th><span class="fas fa-fw fa-exclamation-triangle"></span>&nbsp;<span translate>Error</span></th>
                           <td class="text-right">
