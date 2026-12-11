@@ -100,15 +100,15 @@ type Model struct {
 	connectedToReturnsOnCall map[int]struct {
 		result1 bool
 	}
-	ConnectionStatsStub        func() map[string]interface{}
+	ConnectionStatsStub        func() map[string]any
 	connectionStatsMutex       sync.RWMutex
 	connectionStatsArgsForCall []struct {
 	}
 	connectionStatsReturns struct {
-		result1 map[string]interface{}
+		result1 map[string]any
 	}
 	connectionStatsReturnsOnCall map[int]struct {
-		result1 map[string]interface{}
+		result1 map[string]any
 	}
 	CurrentFolderFileStub        func(string, string) (protocol.FileInfo, bool, error)
 	currentFolderFileMutex       sync.RWMutex
@@ -162,6 +162,38 @@ type Model struct {
 	delayScanArgsForCall []struct {
 		arg1 string
 		arg2 time.Duration
+	}
+	DeviceQuotaStub        func(protocol.DeviceID) model.DeviceQuotaState
+	deviceQuotaMutex       sync.RWMutex
+	deviceQuotaArgsForCall []struct {
+		arg1 protocol.DeviceID
+	}
+	deviceQuotaReturns struct {
+		result1 model.DeviceQuotaState
+	}
+	deviceQuotaReturnsOnCall map[int]struct {
+		result1 model.DeviceQuotaState
+	}
+	DeviceQuotaBlockedStub        func(protocol.DeviceID) bool
+	deviceQuotaBlockedMutex       sync.RWMutex
+	deviceQuotaBlockedArgsForCall []struct {
+		arg1 protocol.DeviceID
+	}
+	deviceQuotaBlockedReturns struct {
+		result1 bool
+	}
+	deviceQuotaBlockedReturnsOnCall map[int]struct {
+		result1 bool
+	}
+	DeviceQuotasStub        func() map[protocol.DeviceID]model.DeviceQuotaState
+	deviceQuotasMutex       sync.RWMutex
+	deviceQuotasArgsForCall []struct {
+	}
+	deviceQuotasReturns struct {
+		result1 map[protocol.DeviceID]model.DeviceQuotaState
+	}
+	deviceQuotasReturnsOnCall map[int]struct {
+		result1 map[protocol.DeviceID]model.DeviceQuotaState
 	}
 	DeviceStatisticsStub        func() (map[protocol.DeviceID]stats.DeviceStatistics, error)
 	deviceStatisticsMutex       sync.RWMutex
@@ -1092,7 +1124,7 @@ func (fake *Model) ConnectedToReturnsOnCall(i int, result1 bool) {
 	}{result1}
 }
 
-func (fake *Model) ConnectionStats() map[string]interface{} {
+func (fake *Model) ConnectionStats() map[string]any {
 	fake.connectionStatsMutex.Lock()
 	ret, specificReturn := fake.connectionStatsReturnsOnCall[len(fake.connectionStatsArgsForCall)]
 	fake.connectionStatsArgsForCall = append(fake.connectionStatsArgsForCall, struct {
@@ -1116,32 +1148,32 @@ func (fake *Model) ConnectionStatsCallCount() int {
 	return len(fake.connectionStatsArgsForCall)
 }
 
-func (fake *Model) ConnectionStatsCalls(stub func() map[string]interface{}) {
+func (fake *Model) ConnectionStatsCalls(stub func() map[string]any) {
 	fake.connectionStatsMutex.Lock()
 	defer fake.connectionStatsMutex.Unlock()
 	fake.ConnectionStatsStub = stub
 }
 
-func (fake *Model) ConnectionStatsReturns(result1 map[string]interface{}) {
+func (fake *Model) ConnectionStatsReturns(result1 map[string]any) {
 	fake.connectionStatsMutex.Lock()
 	defer fake.connectionStatsMutex.Unlock()
 	fake.ConnectionStatsStub = nil
 	fake.connectionStatsReturns = struct {
-		result1 map[string]interface{}
+		result1 map[string]any
 	}{result1}
 }
 
-func (fake *Model) ConnectionStatsReturnsOnCall(i int, result1 map[string]interface{}) {
+func (fake *Model) ConnectionStatsReturnsOnCall(i int, result1 map[string]any) {
 	fake.connectionStatsMutex.Lock()
 	defer fake.connectionStatsMutex.Unlock()
 	fake.ConnectionStatsStub = nil
 	if fake.connectionStatsReturnsOnCall == nil {
 		fake.connectionStatsReturnsOnCall = make(map[int]struct {
-			result1 map[string]interface{}
+			result1 map[string]any
 		})
 	}
 	fake.connectionStatsReturnsOnCall[i] = struct {
-		result1 map[string]interface{}
+		result1 map[string]any
 	}{result1}
 }
 
@@ -1379,6 +1411,181 @@ func (fake *Model) DelayScanArgsForCall(i int) (string, time.Duration) {
 	defer fake.delayScanMutex.RUnlock()
 	argsForCall := fake.delayScanArgsForCall[i]
 	return argsForCall.arg1, argsForCall.arg2
+}
+
+func (fake *Model) DeviceQuota(arg1 protocol.DeviceID) model.DeviceQuotaState {
+	fake.deviceQuotaMutex.Lock()
+	ret, specificReturn := fake.deviceQuotaReturnsOnCall[len(fake.deviceQuotaArgsForCall)]
+	fake.deviceQuotaArgsForCall = append(fake.deviceQuotaArgsForCall, struct {
+		arg1 protocol.DeviceID
+	}{arg1})
+	stub := fake.DeviceQuotaStub
+	fakeReturns := fake.deviceQuotaReturns
+	fake.recordInvocation("DeviceQuota", []interface{}{arg1})
+	fake.deviceQuotaMutex.Unlock()
+	if stub != nil {
+		return stub(arg1)
+	}
+	if specificReturn {
+		return ret.result1
+	}
+	return fakeReturns.result1
+}
+
+func (fake *Model) DeviceQuotaCallCount() int {
+	fake.deviceQuotaMutex.RLock()
+	defer fake.deviceQuotaMutex.RUnlock()
+	return len(fake.deviceQuotaArgsForCall)
+}
+
+func (fake *Model) DeviceQuotaCalls(stub func(protocol.DeviceID) model.DeviceQuotaState) {
+	fake.deviceQuotaMutex.Lock()
+	defer fake.deviceQuotaMutex.Unlock()
+	fake.DeviceQuotaStub = stub
+}
+
+func (fake *Model) DeviceQuotaArgsForCall(i int) protocol.DeviceID {
+	fake.deviceQuotaMutex.RLock()
+	defer fake.deviceQuotaMutex.RUnlock()
+	argsForCall := fake.deviceQuotaArgsForCall[i]
+	return argsForCall.arg1
+}
+
+func (fake *Model) DeviceQuotaReturns(result1 model.DeviceQuotaState) {
+	fake.deviceQuotaMutex.Lock()
+	defer fake.deviceQuotaMutex.Unlock()
+	fake.DeviceQuotaStub = nil
+	fake.deviceQuotaReturns = struct {
+		result1 model.DeviceQuotaState
+	}{result1}
+}
+
+func (fake *Model) DeviceQuotaReturnsOnCall(i int, result1 model.DeviceQuotaState) {
+	fake.deviceQuotaMutex.Lock()
+	defer fake.deviceQuotaMutex.Unlock()
+	fake.DeviceQuotaStub = nil
+	if fake.deviceQuotaReturnsOnCall == nil {
+		fake.deviceQuotaReturnsOnCall = make(map[int]struct {
+			result1 model.DeviceQuotaState
+		})
+	}
+	fake.deviceQuotaReturnsOnCall[i] = struct {
+		result1 model.DeviceQuotaState
+	}{result1}
+}
+
+func (fake *Model) DeviceQuotaBlocked(arg1 protocol.DeviceID) bool {
+	fake.deviceQuotaBlockedMutex.Lock()
+	ret, specificReturn := fake.deviceQuotaBlockedReturnsOnCall[len(fake.deviceQuotaBlockedArgsForCall)]
+	fake.deviceQuotaBlockedArgsForCall = append(fake.deviceQuotaBlockedArgsForCall, struct {
+		arg1 protocol.DeviceID
+	}{arg1})
+	stub := fake.DeviceQuotaBlockedStub
+	fakeReturns := fake.deviceQuotaBlockedReturns
+	fake.recordInvocation("DeviceQuotaBlocked", []interface{}{arg1})
+	fake.deviceQuotaBlockedMutex.Unlock()
+	if stub != nil {
+		return stub(arg1)
+	}
+	if specificReturn {
+		return ret.result1
+	}
+	return fakeReturns.result1
+}
+
+func (fake *Model) DeviceQuotaBlockedCallCount() int {
+	fake.deviceQuotaBlockedMutex.RLock()
+	defer fake.deviceQuotaBlockedMutex.RUnlock()
+	return len(fake.deviceQuotaBlockedArgsForCall)
+}
+
+func (fake *Model) DeviceQuotaBlockedCalls(stub func(protocol.DeviceID) bool) {
+	fake.deviceQuotaBlockedMutex.Lock()
+	defer fake.deviceQuotaBlockedMutex.Unlock()
+	fake.DeviceQuotaBlockedStub = stub
+}
+
+func (fake *Model) DeviceQuotaBlockedArgsForCall(i int) protocol.DeviceID {
+	fake.deviceQuotaBlockedMutex.RLock()
+	defer fake.deviceQuotaBlockedMutex.RUnlock()
+	argsForCall := fake.deviceQuotaBlockedArgsForCall[i]
+	return argsForCall.arg1
+}
+
+func (fake *Model) DeviceQuotaBlockedReturns(result1 bool) {
+	fake.deviceQuotaBlockedMutex.Lock()
+	defer fake.deviceQuotaBlockedMutex.Unlock()
+	fake.DeviceQuotaBlockedStub = nil
+	fake.deviceQuotaBlockedReturns = struct {
+		result1 bool
+	}{result1}
+}
+
+func (fake *Model) DeviceQuotaBlockedReturnsOnCall(i int, result1 bool) {
+	fake.deviceQuotaBlockedMutex.Lock()
+	defer fake.deviceQuotaBlockedMutex.Unlock()
+	fake.DeviceQuotaBlockedStub = nil
+	if fake.deviceQuotaBlockedReturnsOnCall == nil {
+		fake.deviceQuotaBlockedReturnsOnCall = make(map[int]struct {
+			result1 bool
+		})
+	}
+	fake.deviceQuotaBlockedReturnsOnCall[i] = struct {
+		result1 bool
+	}{result1}
+}
+
+func (fake *Model) DeviceQuotas() map[protocol.DeviceID]model.DeviceQuotaState {
+	fake.deviceQuotasMutex.Lock()
+	ret, specificReturn := fake.deviceQuotasReturnsOnCall[len(fake.deviceQuotasArgsForCall)]
+	fake.deviceQuotasArgsForCall = append(fake.deviceQuotasArgsForCall, struct {
+	}{})
+	stub := fake.DeviceQuotasStub
+	fakeReturns := fake.deviceQuotasReturns
+	fake.recordInvocation("DeviceQuotas", []interface{}{})
+	fake.deviceQuotasMutex.Unlock()
+	if stub != nil {
+		return stub()
+	}
+	if specificReturn {
+		return ret.result1
+	}
+	return fakeReturns.result1
+}
+
+func (fake *Model) DeviceQuotasCallCount() int {
+	fake.deviceQuotasMutex.RLock()
+	defer fake.deviceQuotasMutex.RUnlock()
+	return len(fake.deviceQuotasArgsForCall)
+}
+
+func (fake *Model) DeviceQuotasCalls(stub func() map[protocol.DeviceID]model.DeviceQuotaState) {
+	fake.deviceQuotasMutex.Lock()
+	defer fake.deviceQuotasMutex.Unlock()
+	fake.DeviceQuotasStub = stub
+}
+
+func (fake *Model) DeviceQuotasReturns(result1 map[protocol.DeviceID]model.DeviceQuotaState) {
+	fake.deviceQuotasMutex.Lock()
+	defer fake.deviceQuotasMutex.Unlock()
+	fake.DeviceQuotasStub = nil
+	fake.deviceQuotasReturns = struct {
+		result1 map[protocol.DeviceID]model.DeviceQuotaState
+	}{result1}
+}
+
+func (fake *Model) DeviceQuotasReturnsOnCall(i int, result1 map[protocol.DeviceID]model.DeviceQuotaState) {
+	fake.deviceQuotasMutex.Lock()
+	defer fake.deviceQuotasMutex.Unlock()
+	fake.DeviceQuotasStub = nil
+	if fake.deviceQuotasReturnsOnCall == nil {
+		fake.deviceQuotasReturnsOnCall = make(map[int]struct {
+			result1 map[protocol.DeviceID]model.DeviceQuotaState
+		})
+	}
+	fake.deviceQuotasReturnsOnCall[i] = struct {
+		result1 map[protocol.DeviceID]model.DeviceQuotaState
+	}{result1}
 }
 
 func (fake *Model) DeviceStatistics() (map[protocol.DeviceID]stats.DeviceStatistics, error) {

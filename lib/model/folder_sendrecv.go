@@ -1639,6 +1639,12 @@ func (f *sendReceiveFolder) pullBlock(ctx context.Context, state pullBlockState,
 
 	var lastError error
 	candidates := f.model.blockAvailability(f.FolderConfiguration, state.file, state.block)
+	// Do not request data from devices that have reached their receive
+	// quota. Other devices can still serve the block, and the quota is only
+	// charged to the device the data actually comes from.
+	candidates = slices.DeleteFunc(candidates, func(c Availability) bool {
+		return f.model.DeviceQuotaBlocked(c.ID)
+	})
 loop:
 	for {
 		select {
@@ -1668,11 +1674,22 @@ loop:
 		// Fetch the block, while marking the selected device as in use so that
 		// leastBusy can select another device when someone else asks.
 		activity.using(selected)
+
+		// Re-check the quota right before issuing the request. It may have
+		// been exhausted by another concurrent block pull. The reservation
+		// is atomic with the capacity check.
+		if !f.model.deviceQuotas.reserve(selected.ID, int64(state.block.Size)) {
+			activity.done(selected)
+			lastError = errDeviceQuotaExceeded
+			continue
+		}
+
 		var buf []byte
 		blockNo := int(state.block.Offset / int64(state.file.BlockSize()))
 		buf, lastError = f.model.RequestGlobal(ctx, selected.ID, f.folderID, state.file.Name, blockNo, state.block.Offset, state.block.Size, state.block.Hash, selected.FromTemporary)
 		activity.done(selected)
 		if lastError != nil {
+			f.model.deviceQuotas.discardPending(selected.ID, int64(state.block.Size))
 			f.sl.DebugContext(ctx, "Block request returned error", slogutil.FilePath(state.file.Name), "offset", state.block.Offset, "size", state.block.Size, "device", selected.ID.Short(), slogutil.Error(lastError))
 			continue
 		}
@@ -1686,6 +1703,7 @@ loop:
 			lastError = f.verifyBuffer(buf, state.block)
 		}
 		if lastError != nil {
+			f.model.deviceQuotas.discardPending(selected.ID, int64(state.block.Size))
 			f.sl.DebugContext(ctx, "Block hash mismatch", slogutil.FilePath(state.file.Name), "offset", state.block.Offset, "size", state.block.Size)
 			continue
 		}
@@ -1693,8 +1711,16 @@ loop:
 		// Save the block data we got from the cluster
 		err = f.limitedWriteAt(ctx, fd, buf, state.block.Offset)
 		if err != nil {
+			f.model.deviceQuotas.discardPending(selected.ID, int64(state.block.Size))
 			state.fail(fmt.Errorf("save: %w", err))
 		} else {
+			// Remember the device the block came from. It is committed to
+			// the device's quota usage when the whole file is finished
+			// successfully. Retransmissions triggered by failed requests or
+			// hash mismatches loop back above without reaching this point
+			// and their reservations are discarded, so they are never
+			// counted.
+			state.quotaCharge(selected.ID, len(buf))
 			state.pullDone(state.block)
 		}
 		break
@@ -1758,6 +1784,7 @@ func (f *sendReceiveFolder) performFinish(file, curFile protocol.FileInfo, hasCu
 
 func (f *sendReceiveFolder) finisherRoutine(ctx context.Context, in <-chan *sharedPullerState, dbUpdateChan chan<- dbUpdateJob, scanChan chan<- string) {
 	for state := range in {
+		charges := state.quotaChargesSnapshot()
 		if closed, err := state.finalClose(); closed {
 			f.sl.DebugContext(ctx, "Closing temp file", slogutil.FilePath(state.file.Name))
 
@@ -1768,8 +1795,17 @@ func (f *sendReceiveFolder) finisherRoutine(ctx context.Context, in <-chan *shar
 			}
 
 			if err != nil {
+				// The file was not stored locally: return all quota
+				// reservations made for its blocks.
+				for deviceID, size := range charges {
+					f.model.deviceQuotas.discardPending(deviceID, size)
+				}
 				f.newPullError(state.file.Name, fmt.Errorf("finishing: %w", err))
 			} else {
+				// The file is now stored locally: commit the bytes pulled
+				// from each device, replacing any ledger entry from the
+				// previous version of the file.
+				f.model.deviceQuotas.commitFile(f.folderID, state.file.Name, charges)
 				slog.InfoContext(ctx, "Synced file", f.LogAttr(), state.file.LogAttr(), slog.Group("blocks", slog.Int("local", state.reused+state.copyTotal), slog.Int("download", state.pullTotal)))
 
 				minBlocksPerBlock := state.file.BlockSize() / protocol.MinBlockSize

@@ -279,6 +279,39 @@
           </div>
         </div>
 
+        <!-- Panel: Device receive quota warnings -->
+        <div ng-repeat="(deviceID, quota) in deviceQuotas track by deviceID">
+          <div class="row" ng-if="quota.blocked">
+            <div class="col-md-12">
+              <div class="panel panel-danger">
+                <div class="panel-heading">
+                  <h3 class="panel-title">
+                    <div class="panel-icon">
+                      <span class="fas fa-database"></span>
+                    </div>
+                    <span translate>Receive Quota Exceeded</span>
+                    <span class="pull-right">{{ quota.used | binary }}B / {{ quota.limit | binary }}B</span>
+                  </h3>
+                </div>
+                <div class="panel-body">
+                  <p>
+                    <strong>{{ deviceName(devices[deviceID]) || deviceShortID(deviceID) }}</strong>:
+                    <span translate translate-value-used="{{ quota.used | binary }}" translate-value-limit="{{ quota.limit | binary }}">
+                      The configured receive quota ({%limit%}B) has been reached ({%used%}B). Receiving content from this device is paused.
+                    </span>
+                  </p>
+                  <p class="text-danger" translate>
+                    Delete locally stored files contributed by this device, or increase the quota in the device settings. Reception resumes automatically once local quota usage is below the limit.
+                  </p>
+                  <button type="button" class="btn btn-sm btn-default" ng-if="devices[deviceID]" ng-click="editDeviceExisting(devices[deviceID])">
+                    <span class="fas fa-pencil-alt"></span>&nbsp;<span translate>Edit Device</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
 
       <!-- Panel: Notice -->
@@ -874,6 +907,16 @@
                             <th><span class="fas fa-fw fa-exchange-alt"></span>&nbsp;<span translate>Out of Sync Items</span></th>
                             <td class="text-right">
                               <a href="" ng-click="showRemoteNeed(deviceCfg)">{{completion[deviceCfg.deviceID]._needItems | alwaysNumber | localeNumber}} <span translate>items</span>, ~{{completion[deviceCfg.deviceID]._needBytes | binary}}B</a>
+                            </td>
+                          </tr>
+                          <tr ng-if="deviceQuotas[deviceCfg.deviceID] && deviceQuotas[deviceCfg.deviceID].limit > 0">
+                            <th><span class="fas fa-fw fa-database"></span>&nbsp;<span translate>Receive Quota</span></th>
+                            <td class="text-right">
+                              <span ng-class="{'text-danger': deviceQuotas[deviceCfg.deviceID].blocked}" tooltip data-original-title="{{deviceQuotas[deviceCfg.deviceID].used | binary}}B / {{deviceQuotas[deviceCfg.deviceID].limit | binary}}B">
+                                {{deviceQuotas[deviceCfg.deviceID].used | binary}}B / {{deviceQuotas[deviceCfg.deviceID].limit | binary}}B
+                              </span>
+                              <br ng-if="deviceQuotas[deviceCfg.deviceID].blocked"/>
+                              <small class="text-danger" ng-if="deviceQuotas[deviceCfg.deviceID].blocked" translate>Receive quota exceeded, synchronization from this device is paused. Delete local data to resume.</small>
                             </td>
                           </tr>
                           <tr>

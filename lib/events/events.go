@@ -58,6 +58,8 @@ const (
 	LoginAttempt
 	Failure
 	UpgradeRestartScheduled
+	DeviceQuotaExceeded
+	DeviceQuotaResumed
 
 	AllEvents = (1 << iota) - 1
 )
@@ -137,6 +139,10 @@ func (t EventType) String() string {
 		return "Failure"
 	case UpgradeRestartScheduled:
 		return "UpgradeRestartScheduled"
+	case DeviceQuotaExceeded:
+		return "DeviceQuotaExceeded"
+	case DeviceQuotaResumed:
+		return "DeviceQuotaResumed"
 	default:
 		return "Unknown"
 	}

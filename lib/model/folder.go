@@ -1348,6 +1348,15 @@ func (f *folder) updateLocals(fs []protocol.FileInfo) error {
 		return err
 	}
 
+	// Keep per-device quota attribution aligned with the local index. In
+	// particular, a scan that observes a user-deleted file releases the
+	// bytes charged to the device that contributed it.
+	if f.model != nil && f.model.deviceQuotas != nil {
+		for _, file := range fs {
+			f.model.deviceQuotas.observeLocalFile(f.folderID, file)
+		}
+	}
+
 	filenames := make([]string, len(fs))
 	f.forcedRescanPathsMut.Lock()
 	for i, file := range fs {

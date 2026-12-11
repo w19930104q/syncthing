@@ -188,6 +188,23 @@
             </div>
           </div>
           <div class="row">
+            <div class="col-md-6 form-group">
+              <label translate>Receive quota</label>
+              <div class="row">
+                <div class="col-md-12" ng-class="{'has-error': deviceEditor.maxRecvBytes.$invalid && deviceEditor.maxRecvBytes.$dirty}">
+                  <div class="row">
+                    <span class="col-md-8" translate>Maximum Receive Size (Bytes)</span>
+                    <div class="col-md-4">
+                      <input name="maxRecvBytes" id="maxRecvBytes" class="form-control" type="number" pattern="\d+" ng-model="currentDevice.maxRecvBytes" min="0" step="1" />
+                    </div>
+                  </div>
+                  <p class="help-block" ng-if="!deviceEditor.maxRecvBytes.$valid && deviceEditor.maxRecvBytes.$dirty" translate>The receive quota must be a non-negative number (0: no limit).</p>
+                  <p class="help-block" ng-if="deviceEditor.maxRecvBytes.$valid || deviceEditor.maxRecvBytes.$pristine" translate>When the amount of data received from this device reaches this limit, synchronization from the device is paused until local data is deleted. Retransmissions and ignored files do not count towards the quota.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="row">
             <div class="form-group col-md-6">
               <input type="checkbox" id="untrusted" ng-model="currentDevice.untrusted" ng-change="editDeviceUntrustedChanged()"/>
               <label for="untrusted" translate>Untrusted</label>

@@ -127,6 +127,10 @@ type Model interface {
 	DismissPendingDevice(device protocol.DeviceID) error
 	DismissPendingFolder(device protocol.DeviceID, folder string) error
 
+	DeviceQuota(device protocol.DeviceID) DeviceQuotaState
+	DeviceQuotas() map[protocol.DeviceID]DeviceQuotaState
+	DeviceQuotaBlocked(device protocol.DeviceID) bool
+
 	GlobalDirectoryTree(folder, prefix string, levels int, dirsOnly bool) ([]*TreeEntry, error)
 
 	RequestGlobal(ctx context.Context, deviceID protocol.DeviceID, folder, name string, blockNo int, offset int64, size int, hash []byte, fromTemporary bool) ([]byte, error)
@@ -176,6 +180,7 @@ type model struct {
 	deviceDownloads                map[protocol.DeviceID]*deviceDownloadState
 	remoteFolderStates             map[protocol.DeviceID]map[string]remoteFolderState // deviceID -> folders
 	indexHandlers                  *serviceMap[protocol.DeviceID, *indexHandlerRegistry]
+	deviceQuotas                   *deviceQuotaTracker
 
 	// for testing only
 	foldersRunning atomic.Int32
@@ -188,12 +193,13 @@ type folderFactory func(*model, *ignore.Matcher, config.FolderConfiguration, ver
 var folderFactories = make(map[config.FolderType]folderFactory)
 
 var (
-	errDeviceUnknown    = errors.New("unknown device")
-	errDevicePaused     = errors.New("device is paused")
-	ErrFolderPaused     = errors.New("folder is paused")
-	ErrFolderNotRunning = errors.New("folder is not running")
-	ErrFolderMissing    = errors.New("no such folder")
-	errNoVersioner      = errors.New("folder has no versioner")
+	errDeviceUnknown       = errors.New("unknown device")
+	errDevicePaused        = errors.New("device is paused")
+	errDeviceQuotaExceeded = errors.New("device receive quota exceeded")
+	ErrFolderPaused        = errors.New("folder is paused")
+	ErrFolderNotRunning    = errors.New("folder is not running")
+	ErrFolderMissing       = errors.New("no such folder")
+	errNoVersioner         = errors.New("folder has no versioner")
 	// errors about why a connection is closed
 	errStopped                            = errors.New("Syncthing is being stopped") //nolint:staticcheck
 	errEncryptionInvConfigLocal           = errors.New("can't encrypt outgoing data because local data is encrypted (folder-type receive-encrypted)")
@@ -253,10 +259,15 @@ func NewModel(cfg config.Wrapper, id protocol.DeviceID, sdb db.DB, protectedFile
 		remoteFolderStates:             make(map[protocol.DeviceID]map[string]remoteFolderState),
 		indexHandlers:                  newServiceMap[protocol.DeviceID, *indexHandlerRegistry](evLogger),
 	}
+	limits := make(map[protocol.DeviceID]int64)
 	for devID, cfg := range cfg.Devices() {
 		m.deviceStatRefs[devID] = stats.NewDeviceStatisticsReference(db.NewTyped(sdb, "devicestats/"+devID.String()))
 		m.setConnRequestLimitersLocked(cfg)
+		if cfg.MaxRecvBytes > 0 {
+			limits[devID] = cfg.MaxRecvBytes
+		}
 	}
+	m.deviceQuotas = newDeviceQuotaTracker(sdb, evLogger, limits)
 	m.Add(m.folderRunners)
 	m.Add(m.progressEmitter)
 	m.Add(m.indexHandlers)
@@ -496,6 +507,7 @@ func (m *model) removeFolder(cfg config.FolderConfiguration) {
 
 	// Remove it from the database
 	_ = m.sdb.DropFolder(cfg.ID)
+	m.deviceQuotas.removeFolder(cfg.ID)
 }
 
 // Need to hold lock on m.mut when calling this.
@@ -789,6 +801,23 @@ func (m *model) DeviceStatistics() (map[protocol.DeviceID]stats.DeviceStatistics
 		res[id] = stats
 	}
 	return res, nil
+}
+
+// DeviceQuota returns the receive quota state for a single device.
+func (m *model) DeviceQuota(device protocol.DeviceID) DeviceQuotaState {
+	return m.deviceQuotas.state(device)
+}
+
+// DeviceQuotas returns the receive quota state for all devices with a
+// configured limit or a non-zero usage.
+func (m *model) DeviceQuotas() map[protocol.DeviceID]DeviceQuotaState {
+	return m.deviceQuotas.states()
+}
+
+// DeviceQuotaBlocked reports whether receiving content from the given
+// device is currently paused because its quota was exceeded.
+func (m *model) DeviceQuotaBlocked(device protocol.DeviceID) bool {
+	return m.deviceQuotas.isBlocked(device)
 }
 
 // FolderStatistics returns statistics about each folder
@@ -3050,10 +3079,14 @@ func (m *model) CommitConfiguration(from, to config.Configuration) bool {
 			m.mut.Lock()
 			m.deviceStatRefs[deviceID] = sr
 			m.mut.Unlock()
+			m.deviceQuotas.setLimit(deviceID, toCfg.MaxRecvBytes)
 			continue
 		}
 		delete(fromDevices, deviceID)
 		if fromCfg.Paused == toCfg.Paused {
+			if fromCfg.MaxRecvBytes != toCfg.MaxRecvBytes {
+				m.deviceQuotas.setLimit(deviceID, toCfg.MaxRecvBytes)
+			}
 			continue
 		}
 
@@ -3076,6 +3109,9 @@ func (m *model) CommitConfiguration(from, to config.Configuration) bool {
 			m.setConnRequestLimitersLocked(toCfg)
 			m.mut.Unlock()
 		}
+		if fromCfg.MaxRecvBytes != toCfg.MaxRecvBytes {
+			m.deviceQuotas.setLimit(deviceID, toCfg.MaxRecvBytes)
+		}
 	}
 
 	// Clean up after removed devices
@@ -3083,6 +3119,7 @@ func (m *model) CommitConfiguration(from, to config.Configuration) bool {
 	m.mut.Lock()
 	for deviceID := range fromDevices {
 		delete(m.deviceStatRefs, deviceID)
+		m.deviceQuotas.removeDevice(deviceID)
 		removedDevices = append(removedDevices, deviceID)
 		delete(clusterConfigDevices, deviceID)
 	}

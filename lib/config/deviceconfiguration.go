@@ -30,13 +30,20 @@ type DeviceConfiguration struct {
 	AutoAcceptFolders        bool              `json:"autoAcceptFolders" xml:"autoAcceptFolders"`
 	MaxSendKbps              int               `json:"maxSendKbps" xml:"maxSendKbps"`
 	MaxRecvKbps              int               `json:"maxRecvKbps" xml:"maxRecvKbps"`
-	IgnoredFolders           []ObservedFolder  `json:"ignoredFolders" xml:"ignoredFolder"`
-	DeprecatedPendingFolders []ObservedFolder  `json:"-" xml:"pendingFolder,omitempty"` // Deprecated: Do not use.
-	MaxRequestKiB            int               `json:"maxRequestKiB" xml:"maxRequestKiB"`
-	Untrusted                bool              `json:"untrusted" xml:"untrusted"`
-	RemoteGUIPort            int               `json:"remoteGUIPort" xml:"remoteGUIPort"`
-	RawNumConnections        int               `json:"numConnections" xml:"numConnections"`
-	Group                    string            `json:"group" xml:"group,attr,omitempty"`
+	// MaxRecvBytes is the maximum number of bytes that will be accepted
+	// from this device across all folders. Zero (the default) means no
+	// limit. Once the limit is reached, no further content is pulled from
+	// the device until local data is deleted and the usage falls below the
+	// limit again. Only bytes of content actually stored locally count;
+	// retransmissions, locally reused blocks and ignored files do not.
+	MaxRecvBytes             int64            `json:"maxRecvBytes" xml:"maxRecvBytes,omitempty"`
+	IgnoredFolders           []ObservedFolder `json:"ignoredFolders" xml:"ignoredFolder"`
+	DeprecatedPendingFolders []ObservedFolder `json:"-" xml:"pendingFolder,omitempty"` // Deprecated: Do not use.
+	MaxRequestKiB            int              `json:"maxRequestKiB" xml:"maxRequestKiB"`
+	Untrusted                bool             `json:"untrusted" xml:"untrusted"`
+	RemoteGUIPort            int              `json:"remoteGUIPort" xml:"remoteGUIPort"`
+	RawNumConnections        int              `json:"numConnections" xml:"numConnections"`
+	Group                    string           `json:"group" xml:"group,attr,omitempty"`
 }
 
 func (cfg DeviceConfiguration) Copy() DeviceConfiguration {
@@ -53,6 +60,10 @@ func (cfg DeviceConfiguration) Copy() DeviceConfiguration {
 func (cfg *DeviceConfiguration) prepare(sharedFolders []string) {
 	if len(cfg.Addresses) == 0 || len(cfg.Addresses) == 1 && cfg.Addresses[0] == "" {
 		cfg.Addresses = []string{"dynamic"}
+	}
+	if cfg.MaxRecvBytes < 0 {
+		slog.Warn("Negative device receive quota ignored; zero means no limit", cfg.DeviceID.LogAttr())
+		cfg.MaxRecvBytes = 0
 	}
 
 	ignoredFolders := deduplicateObservedFoldersToMap(cfg.IgnoredFolders)

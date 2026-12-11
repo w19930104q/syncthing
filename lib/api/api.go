@@ -266,6 +266,7 @@ func (s *service) Serve(ctx context.Context) error {
 	restMux.HandlerFunc(http.MethodGet, "/rest/events", s.getIndexEvents)                     // [since] [limit] [timeout] [events]
 	restMux.HandlerFunc(http.MethodGet, "/rest/events/disk", s.getDiskEvents)                 // [since] [limit] [timeout]
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/health", s.getHealth)                   // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/devicequota", s.getDeviceQuota)                // [device]
 	restMux.HandlerFunc(http.MethodGet, "/rest/stats/device", s.getDeviceStats)               // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/stats/folder", s.getFolderStats)               // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/svc/deviceid", s.getDeviceID)                  // id
@@ -907,6 +908,19 @@ func (s *service) getDeviceStats(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	sendJSON(w, stats)
+}
+
+func (s *service) getDeviceQuota(w http.ResponseWriter, r *http.Request) {
+	if device := r.URL.Query().Get("device"); device != "" {
+		deviceID, err := protocol.DeviceIDFromString(device)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		sendJSON(w, s.model.DeviceQuota(deviceID))
+		return
+	}
+	sendJSON(w, s.model.DeviceQuotas())
 }
 
 func (s *service) getFolderStats(w http.ResponseWriter, _ *http.Request) {

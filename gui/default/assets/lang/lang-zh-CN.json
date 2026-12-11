@@ -567,5 +567,15 @@
     "unknown device": "未知设备",
     "{%device%} wants to share folder \"{%folder%}\".": "{{device}} 想要共享文件夹“{{folder}}”。",
     "{%device%} wants to share folder \"{%folderlabel%}\" ({%folder%}).": "{{device}} 想要共享文件夹“{{folderlabel}}”（{{folder}}）。",
-    "{%reintroducer%} might reintroduce this device.": "{{reintroducer}} 可能会重新引入此设备。"
+    "{%reintroducer%} might reintroduce this device.": "{{reintroducer}} 可能会重新引入此设备。",
+    "Receive Quota": "接收配额",
+    "Receive Quota Exceeded": "接收配额已用尽",
+    "Quota Paused": "配额暂停",
+    "Receive quota": "接收配额",
+    "Maximum Receive Size (Bytes)": "最大接收大小（字节）",
+    "The receive quota must be a non-negative number (0: no limit).": "接收配额必须是非负数字（0 表示不限）。",
+    "When the amount of data received from this device reaches this limit, synchronization from the device is paused until local data is deleted. Retransmissions and ignored files do not count towards the quota.": "当从该设备接收的数据量达到此上限后，将暂停接收该设备的同步内容，直到删除本地数据。重传和被忽略的文件不计入配额。",
+    "Receive quota exceeded, synchronization from this device is paused. Delete local data to resume.": "接收配额已用尽，已暂停接收该设备的同步内容。删除本地数据后即可恢复。",
+    "The configured receive quota ({%limit%}B) has been reached ({%used%}B). Receiving content from this device is paused.": "已达到配置的接收配额（{{limit}}B），当前用量为（{{used}}B）。已暂停接收该设备的内容。",
+    "Delete locally stored files contributed by this device, or increase the quota in the device settings. Reception resumes automatically once local quota usage is below the limit.": "请删除由该设备同步到本地的文件，或在设备设置中调高配额。本地配额用量降到上限以下后会自动恢复接收。"
 }

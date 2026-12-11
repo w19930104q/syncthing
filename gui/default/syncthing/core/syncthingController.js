@@ -92,6 +92,7 @@ angular.module('syncthing.core')
         $scope.seenError = '';
         $scope.upgradeInfo = null;
         $scope.deviceStats = {};
+        $scope.deviceQuotas = {};
         $scope.folderStats = {};
         $scope.pendingDevices = {};
         $scope.pendingFolders = {};
@@ -198,6 +199,7 @@ angular.module('syncthing.core')
             console.log('UIOnline');
 
             refreshDeviceStats();
+            refreshDeviceQuotas();
             refreshFolderStats();
             refreshGlobalChanges();
             refreshThemes();
@@ -334,6 +336,22 @@ angular.module('syncthing.core')
             refreshDeviceStats();
         });
 
+        $scope.$on(Events.DEVICE_QUOTA_EXCEEDED, function (event, arg) {
+            if (arg.data && arg.data.device && arg.data.state) {
+                $scope.deviceQuotas[arg.data.device] = arg.data.state;
+            } else {
+                refreshDeviceQuotas();
+            }
+        });
+
+        $scope.$on(Events.DEVICE_QUOTA_RESUMED, function (event, arg) {
+            if (arg.data && arg.data.device && arg.data.state) {
+                $scope.deviceQuotas[arg.data.device] = arg.data.state;
+            } else {
+                refreshDeviceQuotas();
+            }
+        });
+
         $scope.$on(Events.DEVICE_CONNECTED, function (event, arg) {
             if (!$scope.connections[arg.data.id]) {
                 $scope.connections[arg.data.id] = {
@@ -440,6 +458,7 @@ angular.module('syncthing.core')
 
         $scope.$on(Events.CONFIG_SAVED, function (event, arg) {
             updateLocalConfig(arg.data);
+            refreshDeviceQuotas();
 
             $http.get(urlbase + '/config/insync').success(function (data) {
                 $scope.configInSync = data.configInSync;
@@ -1033,6 +1052,12 @@ angular.module('syncthing.core')
             }).error($scope.emitHTTPError);
         }, 2500);
 
+        var refreshDeviceQuotas = debounce(function () {
+            $http.get(urlbase + "/devicequota").success(function (data) {
+                $scope.deviceQuotas = data;
+            }).error($scope.emitHTTPError);
+        }, 1000);
+
         var refreshFolderStats = debounce(function () {
             $http.get(urlbase + "/stats/folder").success(function (data) {
                 $scope.folderStats = data;
@@ -1072,6 +1097,7 @@ angular.module('syncthing.core')
             refreshDiscoveryCache();
             refreshConnectionStats();
             refreshErrors();
+            refreshDeviceQuotas();
         };
 
         $scope.folderStatus = function (folderCfg) {
@@ -1247,6 +1273,7 @@ angular.module('syncthing.core')
         $scope.deviceStatus = function (deviceCfg) {
             var status = '';
             var unused = $scope.deviceFolders(deviceCfg).length === 0;
+            var quota = $scope.deviceQuotas[deviceCfg.deviceID];
 
             if (unused) {
                 status = 'unused-';
@@ -1258,6 +1285,10 @@ angular.module('syncthing.core')
 
             if (deviceCfg.paused) {
                 return status + 'paused';
+            }
+
+            if (quota && quota.blocked) {
+                return status + 'quota-paused';
             }
 
             if ($scope.connections[deviceCfg.deviceID].connected) {
@@ -1285,6 +1316,9 @@ angular.module('syncthing.core')
                     return 'fa-check';
                 case 'paused':
                     return 'fa-pause';
+                case 'quota-paused':
+                case 'unused-quota-paused':
+                    return 'fa-database';
                 case 'syncing':
                     return 'fa-sync';
                 case 'unused-disconnected':
@@ -1304,6 +1338,9 @@ angular.module('syncthing.core')
                     return $translate.instant('Up to Date');
                 case 'paused':
                     return $translate.instant('Paused');
+                case 'quota-paused':
+                case 'unused-quota-paused':
+                    return $translate.instant('Quota Paused');
                 case 'syncing':
                     return $translate.instant('Syncing');
                 case 'unused-disconnected':
@@ -1393,6 +1430,11 @@ angular.module('syncthing.core')
 
             if (deviceCfg.paused) {
                 return 'default';
+            }
+
+            var quota = $scope.deviceQuotas[deviceCfg.deviceID];
+            if (quota && quota.blocked) {
+                return 'danger';
             }
 
             if ($scope.connections[deviceCfg.deviceID].connected) {

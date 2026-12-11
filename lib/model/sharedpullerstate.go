@@ -51,7 +51,12 @@ type sharedPullerState struct {
 	closed           bool            // True if the file has been finalClosed.
 	available        []int           // Indexes of the blocks that are available in the temporary file
 	availableUpdated time.Time       // Time when list of available blocks was last updated
-	mut              sync.RWMutex    // Protects the above
+	// quotaCharges tracks the bytes reserved against each remote device's
+	// receive quota for blocks pulled from the network for this file. Only
+	// blocks actually fetched (not reused or copied from local data) are
+	// present. The mutex above protects the map.
+	quotaCharges map[protocol.DeviceID]int64
+	mut          sync.RWMutex // Protects the above
 }
 
 func newSharedPullerState(file protocol.FileInfo, fs fs.Filesystem, folderID, tempName string, blocks []protocol.BlockInfo, reused []int, ignorePerms, hasCurFile bool, curFile protocol.FileInfo, sparse bool, fsync bool) *sharedPullerState {
@@ -73,6 +78,7 @@ func newSharedPullerState(file protocol.FileInfo, fs fs.Filesystem, folderID, te
 		updated:          time.Now(),
 		available:        reused,
 		availableUpdated: time.Now(),
+		quotaCharges:     make(map[protocol.DeviceID]int64),
 		ignorePerms:      ignorePerms,
 		hasCurFile:       hasCurFile,
 		curFile:          curFile,
@@ -311,6 +317,30 @@ func (s *sharedPullerState) pullDone(block protocol.BlockInfo) {
 	l.Debugln("sharedPullerState", s.folder, s.file.Name, "pullNeeded done ->", s.pullNeeded)
 	s.mut.Unlock()
 	metricFolderProcessedBytesTotal.WithLabelValues(s.folder, metricSourceNetwork).Add(float64(block.Size))
+}
+
+// quotaCharge records that size bytes were pulled from the given device for
+// this file. The caller is responsible for having reserved the bytes on the
+// quota tracker first.
+func (s *sharedPullerState) quotaCharge(device protocol.DeviceID, size int) {
+	if size <= 0 {
+		return
+	}
+	s.mut.Lock()
+	s.quotaCharges[device] += int64(size)
+	s.mut.Unlock()
+}
+
+// quotaChargesSnapshot returns a copy of the per-device bytes pulled from
+// the network for this file.
+func (s *sharedPullerState) quotaChargesSnapshot() map[protocol.DeviceID]int64 {
+	s.mut.RLock()
+	defer s.mut.RUnlock()
+	charges := make(map[protocol.DeviceID]int64, len(s.quotaCharges))
+	for device, size := range s.quotaCharges {
+		charges[device] = size
+	}
+	return charges
 }
 
 // finalClose atomically closes and returns closed status of a file. A true
